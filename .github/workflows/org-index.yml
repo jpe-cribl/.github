@@ -10,7 +10,7 @@ permissions: {}
 jobs:
   org-index:
     permissions: {}
-    uses: JacobPEvans/.github/.github/workflows/_org-index.yml@72324fe4fc894ec62386cca8c80e974539bc126a # v1.70.0
+    uses: JacobPEvans/.github/.github/workflows/_org-index.yml@45ee473ce6894bc0a82593b5945b5807694157f4 # v1.70.1
     with:
       visibility_scope: public
     secrets:
