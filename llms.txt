@@ -24,4 +24,8 @@ Repository index for the jpe-cribl GitHub organization.
 - [cc-stream-macos-fanout-io](https://github.com/jpe-cribl/cc-stream-macos-fanout-io): 
 - [cc-stream-openrouter-rest-io](https://github.com/jpe-cribl/cc-stream-openrouter-rest-io): 
 - [cc-stream-pack-template](https://github.com/jpe-cribl/cc-stream-pack-template): Template for Cribl Stream packs with real-container e2e testing
+- [cc-stream-raw-event-archive-io](https://github.com/jpe-cribl/cc-stream-raw-event-archive-io): Cribl Stream pack: archive every original event, unmodified, to S3-compatible object storage
 - [cc-stream-secret-redaction-io](https://github.com/jpe-cribl/cc-stream-secret-redaction-io): Cribl Stream pack that masks credential patterns out of events, attached as a destination post-processing pipeline
+- [cc-stream-ubiquiti-firewall-io](https://github.com/jpe-cribl/cc-stream-ubiquiti-firewall-io): Cribl Stream pack that parses UniFi gateway firewall syslog into OCSF Network Activity, with optional CIM output.
+- [cc-stream-ubiquiti-firewall-splunk-io](https://github.com/jpe-cribl/cc-stream-ubiquiti-firewall-splunk-io): Cribl Stream pack that sends UniFi firewall denies to Splunk in full and turns accepted flows into 60 s metrics.
+- [cribl-ubiquiti-syslog](https://github.com/jpe-cribl/cribl-ubiquiti-syslog): Fork of the Cribl Ubiquiti syslog pack with kernel firewall parsing, OCSF and CIM output
