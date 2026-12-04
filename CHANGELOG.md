@@ -1,0 +1,35 @@
+# Changelog
+
+## 0.1.0 (2026-12-04)
+
+
+### Features
+
+* **ci:** expose inherited shared CI for organization rulesets ([79c7ec2](https://github.com/jpe-cribl/.github/commit/79c7ec2ef1fc807409de30b9f8d0ed98351bdf54))
+* **ci:** expose inherited shared CI for organization rulesets ([#33](https://github.com/jpe-cribl/.github/issues/33)) ([ae6e055](https://github.com/jpe-cribl/.github/commit/ae6e055aca36c3ac551cfdb4cbd1e8a55ee90656))
+* **workflows:** declare versioned shared workflow releases ([#31](https://github.com/jpe-cribl/.github/issues/31)) ([048f12a](https://github.com/jpe-cribl/.github/commit/048f12a36299e91102e08939c90e5c0b4f24b362))
+* **workflows:** publish versioned shared workflow releases ([4577cef](https://github.com/jpe-cribl/.github/commit/4577cefa13b30bbd1268deabe5d4a03c789e9cd6))
+
+
+### Bug Fixes
+
+* **deps:** update dependency pnpm to v12.21.0 ([#36](https://github.com/jpe-cribl/.github/issues/36)) ([2914246](https://github.com/jpe-cribl/.github/commit/29142462395a2ccb22eee35f31ac827519718f98))
+* **deps:** update dependency pnpm to v12.23.0 ([#43](https://github.com/jpe-cribl/.github/issues/43)) ([ff53e73](https://github.com/jpe-cribl/.github/commit/ff53e73a1510498ea866e11c125d3ddf035749b3))
+* **deps:** update jacobpevans/.github action to v1.59.1 ([#34](https://github.com/jpe-cribl/.github/issues/34)) ([007f826](https://github.com/jpe-cribl/.github/commit/007f82652c112af649019a30387177971a069409))
+* **deps:** update jacobpevans/.github action to v1.61.0 ([#35](https://github.com/jpe-cribl/.github/issues/35)) ([b39ca53](https://github.com/jpe-cribl/.github/commit/b39ca53bba74a3a5e936d99c653913de708991ce))
+* **deps:** update jacobpevans/.github action to v1.61.3 ([#37](https://github.com/jpe-cribl/.github/issues/37)) ([703813c](https://github.com/jpe-cribl/.github/commit/703813c04bc0065721bc4251f7fed1b231a4da6d))
+* **deps:** update jacobpevans/.github action to v1.62.0 ([#38](https://github.com/jpe-cribl/.github/issues/38)) ([b8deb41](https://github.com/jpe-cribl/.github/commit/b8deb4115f9ff187c6b1b881fcef167f686e9f84))
+* **deps:** update jacobpevans/.github action to v1.63.0 ([#39](https://github.com/jpe-cribl/.github/issues/39)) ([e3b3fb1](https://github.com/jpe-cribl/.github/commit/e3b3fb1bb30fc814ed85e8ce66a47ef63c8b6c08))
+* **deps:** update jacobpevans/.github action to v1.65.0 ([#40](https://github.com/jpe-cribl/.github/issues/40)) ([145f3d1](https://github.com/jpe-cribl/.github/commit/145f3d1eb3128097381108a0b572897f76d2c122))
+* **deps:** update jacobpevans/.github action to v1.66.0 ([#41](https://github.com/jpe-cribl/.github/issues/41)) ([b3afc02](https://github.com/jpe-cribl/.github/commit/b3afc02c82fc45f249be08fd742fa87917674aed))
+* **deps:** update jacobpevans/.github action to v1.68.0 ([#42](https://github.com/jpe-cribl/.github/issues/42)) ([ebcbdca](https://github.com/jpe-cribl/.github/commit/ebcbdca7d6783884d49f668efbd17e1b4c4938e7))
+* **deps:** update jacobpevans/.github action to v1.70.0 ([#44](https://github.com/jpe-cribl/.github/issues/44)) ([d81df62](https://github.com/jpe-cribl/.github/commit/d81df623051af4c98f0fb8a606c71e5be67246b5))
+* **deps:** update jacobpevans/.github action to v1.70.1 ([#45](https://github.com/jpe-cribl/.github/issues/45)) ([e7105cb](https://github.com/jpe-cribl/.github/commit/e7105cbb47d45329f1fd0288dd292b340d4a64b8))
+* **deps:** update jacobpevans/.github action to v1.71.0 ([#46](https://github.com/jpe-cribl/.github/issues/46)) ([9f2ad67](https://github.com/jpe-cribl/.github/commit/9f2ad675e96f0ae3b3bd3757dd838d70085967aa))
+* **deps:** update jacobpevans/.github action to v1.72.0 ([80291e5](https://github.com/jpe-cribl/.github/commit/80291e5bb0dd1d30a7a6b82357670639581128e3))
+* **deps:** update jacobpevans/.github action to v1.72.0 ([#48](https://github.com/jpe-cribl/.github/issues/48)) ([beb8fc4](https://github.com/jpe-cribl/.github/commit/beb8fc4e7b112401daedace3963d675b2b9c755f))
+* **deps:** update jacobpevans/.github action to v1.73.1 ([a25c258](https://github.com/jpe-cribl/.github/commit/a25c258fd24e15ab5a0e6d0819a3b834dd894092))
+* **deps:** update jacobpevans/.github action to v1.73.1 ([#49](https://github.com/jpe-cribl/.github/issues/49)) ([ab07063](https://github.com/jpe-cribl/.github/commit/ab070637efc6ddf2a43295a7db965275c14eb738))
+* **deps:** update jacobpevans/.github action to v1.73.2 ([ecf64d8](https://github.com/jpe-cribl/.github/commit/ecf64d8e9ee8fb83ae4ef9ff8503f7c4907bcad2))
+* **deps:** update jacobpevans/.github action to v1.73.2 ([#50](https://github.com/jpe-cribl/.github/issues/50)) ([cd535d3](https://github.com/jpe-cribl/.github/commit/cd535d3de94b85680477986a7997ae777d3367e7))
+* **release:** inherit the shared release reconciler ([f8ec705](https://github.com/jpe-cribl/.github/commit/f8ec705735172dd725ea26bd84dfa518fea5921d))
