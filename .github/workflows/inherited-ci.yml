@@ -2,7 +2,8 @@ name: Inherited CI
 
 on:
   pull_request:
-
+  push:
+    branches: [main]
 permissions:
   contents: read
   pull-requests: read
@@ -15,5 +16,8 @@ jobs:
       # The shared gate's queue watchdog cancels stuck sibling jobs.
       actions: write
     uses: JacobPEvans/.github/.github/workflows/_ci-gate.yml@v1
+    secrets:
+      GH_ACTION_RELEASE_PLEASE_PRIVATE_KEY: ${{ secrets.GH_ACTION_RELEASE_PLEASE_PRIVATE_KEY }}
     with:
+      major_tag_follows_main: true
       profile: docs
