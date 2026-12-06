@@ -2,7 +2,7 @@ name: Cribl Pack Release (reusable)
 
 # Reusable workflow consumed by every dryvist Cribl pack via:
 #
-#   uses: jpe-cribl/.github/.github/workflows/cribl-pack-release.yml@<40-hex commit SHA> # main
+#   uses: jpe-cribl/.github/.github/workflows/cribl-pack-release.yml@v0
 #
 # Builds the .crbl tarball and attaches it to the GitHub release named by `tag`.
 # The release must still be a draft: a published release is immutable and takes
