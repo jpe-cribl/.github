@@ -19,7 +19,7 @@ Caller job:
 ```yaml
 jobs:
   pack-test:
-    uses: jpe-cribl/.github/.github/workflows/cribl-pack-test.yml@<40-hex commit SHA> # main
+    uses: jpe-cribl/.github/.github/workflows/cribl-pack-test.yml@v0
     with:
       pack_type: edge
 ```
@@ -36,7 +36,7 @@ Caller job:
 ```yaml
 jobs:
   release:
-    uses: jpe-cribl/.github/.github/workflows/cribl-pack-release.yml@<40-hex commit SHA> # main
+    uses: jpe-cribl/.github/.github/workflows/cribl-pack-release.yml@v0
 ```
 
 ### End-to-end
@@ -56,5 +56,5 @@ permissions:
 
 jobs:
   e2e:
-    uses: jpe-cribl/.github/.github/workflows/cribl-pack-e2e.yml@<40-hex commit SHA> # main
+    uses: jpe-cribl/.github/.github/workflows/cribl-pack-e2e.yml@v0
 ```

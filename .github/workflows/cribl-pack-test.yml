@@ -2,7 +2,7 @@ name: Cribl Pack Test (reusable)
 
 # Reusable workflow consumed by every dryvist Cribl pack via:
 #
-#   uses: jpe-cribl/.github/.github/workflows/cribl-pack-test.yml@<40-hex commit SHA> # main
+#   uses: jpe-cribl/.github/.github/workflows/cribl-pack-test.yml@v0
 #
 # Inputs are typed reusable-workflow inputs only (no untrusted github.event.*
 # strings); safe per

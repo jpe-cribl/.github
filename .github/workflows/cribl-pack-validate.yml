@@ -2,7 +2,7 @@
 # Runs the shared pytest suite (tests/cribl-pack/ in this repo) against the
 # caller's pack repo.
 #
-#   uses: jpe-cribl/.github/.github/workflows/cribl-pack-validate.yml@<40-hex commit SHA> # main
+#   uses: jpe-cribl/.github/.github/workflows/cribl-pack-validate.yml@v0
 name: Cribl Pack Validate (reusable)
 
 on:
