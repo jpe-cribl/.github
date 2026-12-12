@@ -3,11 +3,9 @@
 **Nobody gets Cribl'd.** Packs for Cribl Stream (`cc-stream-*`) and Cribl Edge
 (`cc-edge-*`).
 
-<p align="center">
-  <a href="https://docs.jacobpevans.com"><img src="https://img.shields.io/badge/docs-docs.jacobpevans.com-4FB3A9?style=flat-square" alt="Documentation" /></a>
-  <a href="https://www.apache.org/licenses/LICENSE-2.0"><img src="https://img.shields.io/badge/license-Apache--2.0-2F7E78?style=flat-square" alt="Apache-2.0" /></a>
-  <a href="https://www.conventionalcommits.org"><img src="https://img.shields.io/badge/commits-Conventional-E06B4A?style=flat-square" alt="Conventional Commits" /></a>
-</p>
+[![Documentation](https://img.shields.io/badge/docs-docs.jacobpevans.com-4FB3A9?style=flat-square)](https://docs.jacobpevans.com)
+[![Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-2F7E78?style=flat-square)](https://www.apache.org/licenses/LICENSE-2.0)
+[![Conventional Commits](https://img.shields.io/badge/commits-Conventional-E06B4A?style=flat-square)](https://www.conventionalcommits.org)
 
 ## What lives here
 
@@ -30,48 +28,57 @@ off.)
 
 ### cribl
 
-| Repository | Description |
-| --- | --- |
-| [cc-edge-ai-transcript-shared-io](https://github.com/jpe-cribl/cc-edge-ai-transcript-shared-io) | Cribl Edge pack: processes AI CLI session logs, normalizes events, and masks credential patterns. |
-| [cc-edge-claude-code-io](https://github.com/jpe-cribl/cc-edge-claude-code-io) | Cribl Edge starter pack: collects Claude Code session logs and OpenTelemetry data. |
-| [cc-edge-codex-io](https://github.com/jpe-cribl/cc-edge-codex-io) | Cribl Edge pack: ingests OpenAI Codex CLI session transcripts. |
-| [cc-edge-pack-template](https://github.com/jpe-cribl/cc-edge-pack-template) | Template with reusable tests, release workflows, and scaffolding for Cribl Edge packs. |
-| [cc-stream-apple-mlx-metrics](https://github.com/jpe-cribl/cc-stream-apple-mlx-metrics) | Cribl Stream pack: collects Apple MLX host metrics. |
-| [cc-stream-cribl-edge-host-metrics](https://github.com/jpe-cribl/cc-stream-cribl-edge-host-metrics) | Cribl Stream pack: collects host metrics from Cribl Edge. |
-| [cc-stream-cribl-internal-telemetry](https://github.com/jpe-cribl/cc-stream-cribl-internal-telemetry) | Cribl Stream pack: ingests platform telemetry and operational metrics. |
-| [cc-stream-macos-fanout-io](https://github.com/jpe-cribl/cc-stream-macos-fanout-io) | Cribl Stream pack: routes macOS telemetry to multiple event destinations. |
-| [cc-stream-openrouter-rest-io](https://github.com/jpe-cribl/cc-stream-openrouter-rest-io) | Cribl Stream pack: queries the OpenRouter REST API and processes its responses. |
-| [cc-stream-pack-template](https://github.com/jpe-cribl/cc-stream-pack-template) | Template with real-container end-to-end testing for Cribl Stream packs. |
-| [cc-stream-ubiquiti-firewall-io](https://github.com/jpe-cribl/cc-stream-ubiquiti-firewall-io) | Cribl Stream pack: parses UniFi gateway firewall syslog into OCSF Network Activity and can produce CIM output. |
-| [cc-stream-ubiquiti-firewall-splunk-io](https://github.com/jpe-cribl/cc-stream-ubiquiti-firewall-splunk-io) | Cribl Stream pack: sends UniFi firewall denies to Splunk in full and converts accepted flows into 60-second metrics. |
+- [cc-edge-ai-transcript-shared-io](https://github.com/jpe-cribl/cc-edge-ai-transcript-shared-io): Cribl Edge pack: processes AI CLI session logs, normalizes
+  events, and masks credential patterns.
+- [cc-edge-claude-code-io](https://github.com/jpe-cribl/cc-edge-claude-code-io): Cribl Edge starter pack: collects Claude Code session logs and OpenTelemetry
+  data.
+- [cc-edge-codex-io](https://github.com/jpe-cribl/cc-edge-codex-io): Cribl Edge pack: ingests OpenAI Codex CLI session transcripts.
+- [cc-edge-pack-template](https://github.com/jpe-cribl/cc-edge-pack-template): Template with reusable tests, release workflows, and scaffolding for Cribl Edge
+  packs.
+- [cc-stream-apple-mlx-metrics](https://github.com/jpe-cribl/cc-stream-apple-mlx-metrics): Cribl Stream pack: collects Apple MLX host metrics.
+- [cc-stream-cribl-edge-host-metrics](https://github.com/jpe-cribl/cc-stream-cribl-edge-host-metrics): Cribl Stream pack: collects host metrics from Cribl
+  Edge.
+- [cc-stream-cribl-internal-telemetry](https://github.com/jpe-cribl/cc-stream-cribl-internal-telemetry): Cribl Stream pack: ingests platform telemetry and
+  operational metrics.
+- [cc-stream-macos-fanout-io](https://github.com/jpe-cribl/cc-stream-macos-fanout-io): Cribl Stream pack: routes macOS telemetry to multiple event
+  destinations.
+- [cc-stream-openrouter-rest-io](https://github.com/jpe-cribl/cc-stream-openrouter-rest-io): Cribl Stream pack: queries the OpenRouter REST API and processes
+  its responses.
+- [cc-stream-pack-template](https://github.com/jpe-cribl/cc-stream-pack-template): Template with real-container end-to-end testing for Cribl Stream packs.
+- [cc-stream-ubiquiti-firewall-io](https://github.com/jpe-cribl/cc-stream-ubiquiti-firewall-io): Cribl Stream pack: parses UniFi gateway firewall syslog into
+  OCSF Network Activity and can produce CIM output.
+- [cc-stream-ubiquiti-firewall-splunk-io](https://github.com/jpe-cribl/cc-stream-ubiquiti-firewall-splunk-io): Cribl Stream pack: sends UniFi firewall denies
+  to Splunk in full and converts accepted flows into 60-second metrics.
 
 ### Other
 
-| Repository | Description |
-| --- | --- |
-| [cc-edge-macos-diagnostic-reports-io](https://github.com/jpe-cribl/cc-edge-macos-diagnostic-reports-io) | Cribl Edge pack: macOS crash, hang and diagnostic reports |
-| [cc-edge-macos-firewall-io](https://github.com/jpe-cribl/cc-edge-macos-firewall-io) | Cribl Edge pack: macOS firewall logs |
-| [cc-edge-macos-power-thermal-io](https://github.com/jpe-cribl/cc-edge-macos-power-thermal-io) | Cribl Edge pack: macOS power, wired memory and thermal metrics |
-| [cc-edge-macos-process-telemetry-io](https://github.com/jpe-cribl/cc-edge-macos-process-telemetry-io) | Cribl Edge pack: macOS process lifecycle and per-process telemetry |
-| [cc-edge-macos-unified-logs-io](https://github.com/jpe-cribl/cc-edge-macos-unified-logs-io) | Cribl Edge pack: macOS unified log processing |
-| [cc-edge-macos-ws-monitor-io](https://github.com/jpe-cribl/cc-edge-macos-ws-monitor-io) | Cribl Edge pack: macOS window-server stall monitor samples and captures |
-| [cc-edge-mlx-serving-io](https://github.com/jpe-cribl/cc-edge-mlx-serving-io) | Cribl Edge pack: local MLX model serving logs and metrics |
-| [cc-stream-raw-event-archive-io](https://github.com/jpe-cribl/cc-stream-raw-event-archive-io) | Cribl Stream pack: archive every original event, unmodified, to S3-compatible object storage |
-| [cc-stream-secret-redaction-io](https://github.com/jpe-cribl/cc-stream-secret-redaction-io) | Cribl Stream pack that masks credential patterns out of events, attached as a destination post-processing pipeline |
-| [cribl-ubiquiti-syslog](https://github.com/jpe-cribl/cribl-ubiquiti-syslog) | Fork of the Cribl Ubiquiti syslog pack with kernel firewall parsing, OCSF and CIM output |
+- [cc-edge-macos-diagnostic-reports-io](https://github.com/jpe-cribl/cc-edge-macos-diagnostic-reports-io): Cribl Edge pack: macOS crash, hang and diagnostic
+  reports
+- [cc-edge-macos-firewall-io](https://github.com/jpe-cribl/cc-edge-macos-firewall-io): Cribl Edge pack: macOS firewall logs
+- [cc-edge-macos-power-thermal-io](https://github.com/jpe-cribl/cc-edge-macos-power-thermal-io): Cribl Edge pack: macOS power, wired memory and thermal
+  metrics
+- [cc-edge-macos-process-telemetry-io](https://github.com/jpe-cribl/cc-edge-macos-process-telemetry-io): Cribl Edge pack: macOS process lifecycle and
+  per-process telemetry
+- [cc-edge-macos-unified-logs-io](https://github.com/jpe-cribl/cc-edge-macos-unified-logs-io): Cribl Edge pack: macOS unified log processing
+- [cc-edge-macos-ws-monitor-io](https://github.com/jpe-cribl/cc-edge-macos-ws-monitor-io): Cribl Edge pack: macOS window-server stall monitor samples and
+  captures
+- [cc-edge-mlx-serving-io](https://github.com/jpe-cribl/cc-edge-mlx-serving-io): Cribl Edge pack: local MLX model serving logs and metrics
+- [cc-stream-raw-event-archive-io](https://github.com/jpe-cribl/cc-stream-raw-event-archive-io): Cribl Stream pack: archive every original event, unmodified,
+  to S3-compatible object storage
+- [cc-stream-secret-redaction-io](https://github.com/jpe-cribl/cc-stream-secret-redaction-io): Cribl Stream pack that masks credential patterns out of events,
+  attached as a destination post-processing pipeline
+- [cribl-ubiquiti-syslog](https://github.com/jpe-cribl/cribl-ubiquiti-syslog): Fork of the Cribl Ubiquiti syslog pack with kernel firewall parsing, OCSF and
+  CIM output
 
 ### profile
 
-| Repository | Description |
-| --- | --- |
-| [.agents](https://github.com/jpe-cribl/.agents) | Agent skills and plugin metadata for Cribl pack development. |
-| [.github](https://github.com/jpe-cribl/.github) | Organization profile and community defaults for Cribl pack development. |
+- [.agents](https://github.com/jpe-cribl/.agents): Agent skills and plugin metadata for Cribl pack development.
+- [.github](https://github.com/jpe-cribl/.github): Organization profile and community defaults for Cribl pack development.
 
 ## Archived repositories (1)
 
-| Repository | Description |
-| --- | --- |
-| [cc-edge-the-mac-pack-io](https://github.com/jpe-cribl/cc-edge-the-mac-pack-io) | Cribl Edge Pack for macOS system health monitoring and anomaly detection — the TA-nix equivalent for macOS via Cribl Edge |
+- [cc-edge-the-mac-pack-io](https://github.com/jpe-cribl/cc-edge-the-mac-pack-io): Cribl Edge Pack for macOS system health monitoring and anomaly detection —
+  the TA-nix equivalent for macOS via Cribl Edge
 <!-- org-index:end -->
 
 ## How to use it
