@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.1](https://github.com/jpe-cribl/.github/compare/v0.1.0...v0.1.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **deps:** update all non-major dependencies ([0001c87](https://github.com/jpe-cribl/.github/commit/0001c87e8f8bff5fc4be3493337db3c2a2ea40ce))
+* **deps:** update all non-major dependencies ([#59](https://github.com/jpe-cribl/.github/issues/59)) ([4a35df0](https://github.com/jpe-cribl/.github/commit/4a35df0de8c407ceb083272a16ad585b7f3fa100))
+
 ## 0.1.0 (2026-12-06)
 
 
