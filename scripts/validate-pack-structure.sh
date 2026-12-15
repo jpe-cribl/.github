@@ -43,19 +43,18 @@ for v in name version minLogStreamVersion; do
   fi
 done
 
-# 2a) Pack name follows the cc-{edge,stream}-<source>-io convention (warning only).
-expected_prefix="cc-${PACK_TYPE}-"
-expected_suffix="-io"
-if [[ "${name}" != "${expected_prefix}"*"${expected_suffix}" ]]; then
-  echo "::warning file=package.json::Pack name '${name}' does not follow '${expected_prefix}<source>${expected_suffix}' convention"
+# 2a) Pack name follows the <org>-<type>-<name> convention (warning only).
+if [[ ! "${name}" =~ ^[a-z0-9]+-${PACK_TYPE}-[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
+  echo "::warning file=package.json::Pack name '${name}' does not follow '<org>-<type>-<name>' convention (<org> is one lowercase word, e.g. 'cc' or 'visicore')"
 fi
 
 echo "package.json: name=${name} version=${version} minLogStreamVersion=${minLogStreamVersion}"
 
-# 3) Every route's pipeline reference resolves to a default/pipelines/<name>/conf.yml file.
+# 3) Every non-built-in route pipeline resolves to a default/pipelines/<name>/conf.yml file.
 mapfile -t pipelines_in_routes < <(yq -r '.routes[].pipeline' default/pipelines/route.yml | sort -u)
 for pipeline in "${pipelines_in_routes[@]}"; do
   if [[ -z "${pipeline}" || "${pipeline}" == "null" ]]; then continue; fi
+  if [[ "${pipeline}" == "main" || "${pipeline}" == "devnull" || "${pipeline}" == "passthru" ]]; then continue; fi
   conf="default/pipelines/${pipeline}/conf.yml"
   if [[ ! -f "${conf}" ]]; then
     echo "::error::Route references pipeline '${pipeline}' but ${conf} does not exist"
