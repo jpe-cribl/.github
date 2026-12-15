@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.0](https://github.com/jpe-cribl/.github/compare/v0.1.1...v0.2.0) (2026-12-15)
+
+
+### Features
+
+* **cribl-pack:** accept datatype routes in the route cross-reference tests ([#62](https://github.com/jpe-cribl/.github/issues/62)) ([5c5890d](https://github.com/jpe-cribl/.github/commit/5c5890df53976f06b78cbffeaf03a437df11c0a2))
+* **scripts:** accept built-in pipelines and org-prefixed pack IDs in the structure check ([#64](https://github.com/jpe-cribl/.github/issues/64)) ([1247f32](https://github.com/jpe-cribl/.github/commit/1247f323e0808236ad745540a2748eec0df6ea96))
+
 ## [0.1.1](https://github.com/jpe-cribl/.github/compare/v0.1.0...v0.1.1) (2026-12-12)
 
 
