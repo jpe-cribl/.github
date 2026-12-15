@@ -12,6 +12,8 @@ import re
 import pytest
 import yaml
 
+from routing import INPUT_ID_RE, unrouted_inputs, unsourced_route_datatypes
+
 
 # -- Tier 1: Schema Validation -----------------------------------------------
 
@@ -162,10 +164,6 @@ class TestSecurityVars:
 
 # -- Tier 3: Configuration Cross-Reference -----------------------------------
 
-# Regex shared by route cross-reference tests
-_INPUT_ID_RE = re.compile(r"__inputId\s*==\s*['\"](?:\w+):[\w-]+\.([\w-]+)['\"]")
-
-
 class TestRouteCrossReference:
     """Route filters must reference valid input IDs."""
 
@@ -179,7 +177,7 @@ class TestRouteCrossReference:
             filt = route.get("filter", "")
             if not filt or route.get("disabled", False):
                 continue
-            match = _INPUT_ID_RE.search(filt)
+            match = INPUT_ID_RE.search(filt)
             if match:
                 ref_id = match.group(1)
                 assert ref_id in input_ids, (
@@ -191,14 +189,15 @@ class TestRouteCrossReference:
         """Every input should have at least one route (no orphaned inputs)."""
         if not route_yml or not inputs_yml:
             pytest.skip("Missing route.yml or inputs.yml")
-        input_ids = set(inputs_yml.get("inputs", {}).keys())
-        routed_ids = set()
-        for route in route_yml.get("routes", []):
-            match = _INPUT_ID_RE.search(route.get("filter", ""))
-            if match:
-                routed_ids.add(match.group(1))
-        orphaned = input_ids - routed_ids
+        orphaned = unrouted_inputs(route_yml, inputs_yml)
         assert not orphaned, f"Inputs without routes (orphaned): {sorted(orphaned)}"
+
+    def test_route_datatypes_have_sources(self, route_yml, inputs_yml):
+        """Every enabled datatype route must match a datatype some Source declares."""
+        if not route_yml or not inputs_yml:
+            pytest.skip("Missing route.yml or inputs.yml")
+        missing = unsourced_route_datatypes(route_yml, inputs_yml)
+        assert not missing, f"Routes whose datatype no Source declares: {missing}"
 
     def test_route_pipelines_exist(self, route_yml, pack_dir):
         """Pipeline references in routes must point to existing files."""
