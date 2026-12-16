@@ -72,18 +72,7 @@ def capture_one_event(client, pack_id, source_type, source_id, seconds):
 
 
 def print_source_diagnostics(client, status_items, pack_id, named_sources):
-    if status_items:
-        for item in status_items[:10]:
-            print(
-                json.dumps(
-                    as_dict(item),
-                    separators=(",", ":"),
-                    sort_keys=True,
-                )[:1500],
-                flush=True,
-            )
-    else:
-        print("Pack status returned 0 items", flush=True)
+    print(f"Pack status returned {len(status_items)} items", flush=True)
     for _, source_id in named_sources:
         try:
             source_response = client.packs.sources.get(
@@ -129,7 +118,6 @@ def replace_admin_password(lines, password):
 def set_random_admin_password(timeout_seconds=120):
     users_file = os.environ["CRIBL_USERS_FILE"]
     password = secrets.token_urlsafe(30)
-    print(f"::add-mask::{password}", flush=True)
     deadline = time.monotonic() + timeout_seconds
     while subprocess.run(["sudo", "test", "-s", users_file], check=False).returncode != 0:
         if time.monotonic() >= deadline:
@@ -308,7 +296,7 @@ def main():
                     client, pack_id, source_type, source_id, capture_seconds(source_id)
                 )
             except Exception as error:
-                print(f"Live Data capture for {source_id} failed: {type(error).__name__}: {error}", flush=True)
+                print(f"Live Data capture for {source_id} failed: {type(error).__name__}", flush=True)
                 input_id = None
             if seeder:
                 seeder.join()

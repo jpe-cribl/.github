@@ -3,14 +3,25 @@
 import io
 import runpy
 import unittest
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 gate = runpy.run_path(str(Path(__file__).resolve().parents[2] / "scripts/cribl-edge-gate.py"))
 
 
 class GateTests(unittest.TestCase):
+    @patch.dict("os.environ", {"CRIBL_USERS_FILE": "users.json"})
+    @patch("subprocess.run")
+    def test_password_setup_is_silent(self, run):
+        run.return_value.returncode = 0
+        run.return_value.stdout = '{"username":"admin"}'
+        output = io.StringIO()
+        with redirect_stdout(output), redirect_stderr(output):
+            gate["set_random_admin_password"]()
+        self.assertEqual(output.getvalue(), "")
+        self.assertEqual(run.call_args.kwargs["stdout"], gate["subprocess"].DEVNULL)
+
     def test_capture_requires_exact_pack_and_source(self):
         client = Mock()
         capture = client.system.captures.create
