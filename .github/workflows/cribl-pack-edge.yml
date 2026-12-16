@@ -63,21 +63,22 @@ jobs:
         shell: bash
         run: cat "$RUNNER_TEMP/edge-users.json" | sudo tee /opt/cribl/local/cribl/auth/users.json | wc -l
 
-      - name: Restart Cribl Edge
-        run: sudo /opt/cribl/bin/cribl restart
-
-      - name: Wait for Cribl Edge after restart
-        run: curl -fsS --retry 20 --retry-all-errors --retry-delay 2 --max-time 3 "$CRIBL_HOST/api/v1/health"
-
       - name: Authenticate to Cribl Edge
         shell: bash
         run: >-
           umask 077 && jq -nc --rawfile password "$RUNNER_TEMP/edge-password"
           '{username: "admin", password: ($password | rtrimstr("\n"))}'
-          | curl -fsS --noproxy '*' --max-time 10 --header 'Content-Type: application/json'
+          | curl -fsS --noproxy '*' --retry 20 --retry-all-errors --retry-delay 5 --retry-max-time 115
+          --max-time 5 --header 'Content-Type: application/json'
           --data-binary @- "$CRIBL_HOST/api/v1/auth/login"
           | jq -er '.token | strings | select(test("^[A-Za-z0-9._-]+$")) | "Authorization: Bearer \(.)"'
           > "$RUNNER_TEMP/edge-authorization"
+
+      - name: Wait for the Edge configuration API
+        run: >-
+          curl -fsS --noproxy '*' --retry 15 --retry-all-errors --retry-delay 2 --retry-max-time 35
+          --max-time 5 --header "@$RUNNER_TEMP/edge-authorization"
+          --output /dev/null "$CRIBL_HOST/api/v1/system/inputs"
 
       - name: Upload the pack
         run: >-
@@ -91,9 +92,10 @@ jobs:
         run: >-
           jq -ec --arg id "$(jq -er .name package.json)"
           '.source | strings | select(length > 0) | {source: ., $id}' "$RUNNER_TEMP/edge-upload.json"
-          | curl -fsS --noproxy '*' --max-time 30
+          | curl --fail-with-body -sS --noproxy '*' --max-time 30
           --header "@$RUNNER_TEMP/edge-authorization" --header 'Content-Type: application/json'
-          --data-binary @- --output /dev/null "$CRIBL_HOST/api/v1/packs"
+          --data-binary @- "$CRIBL_HOST/api/v1/packs"
+          | jq -c '{message, count}'
 
       - name: Verify the installed pack ID
         shell: bash
