@@ -126,7 +126,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
-    # One update at a time per repository; every run points `latest` at GitHub's current latest release, so run order cannot leave it on an older tag.
+    # One update at a time per repository; every run points `latest` at the highest published stable version, so run order cannot leave it on an older tag.
     concurrency:
       group: cribl-pack-latest-${{ github.repository }}
       cancel-in-progress: false
@@ -138,6 +138,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          LATEST_RELEASE=$(gh release view --json tagName --jq .tagName)
+          LATEST_RELEASE=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1000 --json tagName --jq '.[].tagName' | sort -V | tail -n 1)
+          test -n "$LATEST_RELEASE"
           git fetch origin "refs/tags/$LATEST_RELEASE:refs/tags/$LATEST_RELEASE"
           git tag -f latest "$LATEST_RELEASE" && git push -f origin refs/tags/latest
