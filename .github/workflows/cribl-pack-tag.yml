@@ -74,7 +74,7 @@ jobs:
     permissions:
       contents: write
     outputs:
-      tag: ${{ steps.release.outputs.published != 'true' && env.TAG || '' }}
+      tag: ${{ steps.release.outputs.published != 'true' && format('v{0}', needs.version.outputs.version) || '' }}
     env:
       TAG: v${{ needs.version.outputs.version }}
     steps:
