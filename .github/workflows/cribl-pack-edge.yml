@@ -106,47 +106,38 @@ jobs:
               return value if isinstance(value, dict) else {}
 
 
-          def walk(value):
-              if isinstance(value, dict):
-                  yield value
-                  for child in value.values():
-                      yield from walk(child)
-              elif isinstance(value, list):
-                  for child in value:
-                      yield from walk(child)
-
-
-          def number(value):
-              try:
-                  return float(value)
-              except (TypeError, ValueError):
-                  return 0.0
-
-
-          def total_in_events(value):
-              for node in walk(value):
-                  total = node.get("total")
-                  if isinstance(total, dict):
-                      count = total.get("in_events", total.get("inEvents"))
-                      if count is not None:
-                          return number(count)
-                  count = node.get("total.in_events")
-                  if count is not None:
-                      return number(count)
-              return 0.0
-
-
-          def raw_metrics_has_events(payload, pack_id, source_type, source_id):
+          def source_has_events(status_items, pack_id, source_type, source_id):
               typed_id = f"{source_type}:{pack_id}.{source_id}"
-              for node in walk(payload):
-                  dimensions = node.get("dimensions") or {}
-                  if dimensions.get("input") != typed_id and node.get("input") != typed_id:
+              for item in status_items:
+                  source = as_dict(item)
+                  if source.get("id") != typed_id:
                       continue
-                  if total_in_events(node) > 0:
-                      return True
-                  metric_name = node.get("name", node.get("metric", node.get("_metric")))
-                  if metric_name == "total.in_events" and number(node.get("value")) > 0:
-                      return True
+                  status = source.get("status") or {}
+                  metrics = status.get("metrics") or {}
+                  if not isinstance(metrics, dict):
+                      return False
+                  for key in (
+                      "in_events",
+                      "inEvents",
+                      "total.in_events",
+                      "source.in_events",
+                      "events",
+                  ):
+                      count = metrics.get(key)
+                      if (
+                          isinstance(count, (int, float))
+                          and not isinstance(count, bool)
+                          and count > 0
+                      ):
+                          return True
+                  return any(
+                      isinstance(key, str)
+                      and key.endswith("in_events")
+                      and isinstance(count, (int, float))
+                      and not isinstance(count, bool)
+                      and count > 0
+                      for key, count in metrics.items()
+                  )
               return False
 
 
@@ -282,61 +273,55 @@ jobs:
               if seed_result.returncode != 0:
                   fail("Could not append a seed event to file_seed_path with sudo.")
 
-              def fetch_raw_metrics():
-                  request = client.sdk_configuration.client.build_request(
-                      "GET",
-                      f"{api_url}/system/metrics",
-                      headers={"Authorization": f"Bearer {token}"},
-                      timeout=5.0,
-                  )
-                  response = client.sdk_configuration.client.send(request)
-                  response.raise_for_status()
-                  return response.json()
-
               seen = set()
+              status_items = []
               event_deadline = time.monotonic() + 120
               while time.monotonic() < event_deadline and len(seen) < 3:
                   try:
-                      metrics = fetch_raw_metrics()
+                      status_items = response_items(
+                          client.sources.statuses.list(
+                              metrics=True,
+                              type_=True,
+                              retries=None,
+                              timeout_ms=5000,
+                          )
+                      )
                   except Exception:
-                      fail("The SDK raw /system/metrics request failed.")
+                      fail("The SDK Source statuses request failed.")
                   for source_type, source_id in named_sources:
-                      if raw_metrics_has_events(metrics, pack_id, source_type, source_id):
+                      if source_has_events(
+                          status_items, pack_id, source_type, source_id
+                      ):
                           seen.add(source_id)
                   if len(seen) < 3:
                       time.sleep(2)
 
               missing = [source_id for _, source_id in named_sources if source_id not in seen]
               if missing:
-                  metric_nodes = [
-                      node for node in walk(metrics) if "dimensions" in node
+                  matching_items = [
+                      as_dict(item)
+                      for item in status_items
+                      if pack_id in str(as_dict(item).get("id") or "")
                   ]
-                  matching_nodes = [
-                      json.dumps(node, separators=(",", ":"), sort_keys=True)
-                      for node in metric_nodes
-                      if pack_id
-                      in json.dumps(node, separators=(",", ":"), sort_keys=True)
-                  ][:10]
-                  if matching_nodes:
-                      print("Metric nodes containing pack_id:", flush=True)
-                      for node in matching_nodes:
-                          print(node, flush=True)
+                  if matching_items:
+                      for item in matching_items:
+                          print(
+                              json.dumps(
+                                  item,
+                                  separators=(",", ":"),
+                                  sort_keys=True,
+                              )[:1500],
+                              flush=True,
+                          )
                   else:
                       print(
-                          "Raw metrics top-level keys: "
+                          f"Source status item count: {len(status_items)}; first 5 item IDs: "
                           + json.dumps(
-                              list(metrics.keys()) if isinstance(metrics, dict) else [],
+                              [as_dict(item).get("id") for item in status_items[:5]],
                               separators=(",", ":"),
-                              sort_keys=True,
                           ),
                           flush=True,
                       )
-                      print("First metric nodes with dimensions:", flush=True)
-                      for node in metric_nodes[:3]:
-                          print(
-                              json.dumps(node, separators=(",", ":"), sort_keys=True),
-                              flush=True,
-                          )
                   fail(
                       "No events were observed within 120 seconds for Sources: "
                       + ", ".join(missing)
