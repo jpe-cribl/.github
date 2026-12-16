@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       cribl_version:
-        description: Cribl Edge version. The configured installer URL supports 4.20.4.
+        description: Cribl Edge version, looked up in Cribl's published version list.
         type: string
         required: false
         default: '4.20.4'
@@ -48,15 +48,8 @@ jobs:
 
       - name: Install Cribl Edge
         run: |
-          case "${CRIBL_VERSION}" in
-            4.20.4)
-              pkg_url='https://cdn.cribl.io/dl/4.20.4/cribl-edge-4.20.4-9651be2b-darwin-universal.pkg'
-              ;;
-            *)
-              echo '::error::Only Cribl Edge 4.20.4 has a verified installer URL.'
-              exit 1
-              ;;
-          esac
+          pkg_url=$(curl --fail --silent --show-error --retry 3 https://cdn.cribl.io/dl/cribl_version_urls.json \
+            | jq -er --arg v "${CRIBL_VERSION}" '.[] | select(.version == $v) | .macos_edge_pkg')
           pkg_path="${RUNNER_TEMP}/cribl-edge-${CRIBL_VERSION}.pkg"
           curl --fail --location --silent --show-error --retry 3 "${pkg_url}" --output "${pkg_path}"
           sudo installer -pkg "${pkg_path}" -target /

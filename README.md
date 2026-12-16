@@ -113,7 +113,7 @@ jobs:
 `cribl-pack-edge.yml` builds and installs the pack on Cribl Edge 4.20.4, checks
 that every packed Source starts disabled, then enables the three named Sources
 and verifies that each produces an event. The Source values are IDs from the
-pack. The installer URL configured for this workflow is pinned to `4.20.4`.
+pack. The installer comes from Cribl's published version list for `cribl_version`.
 
 Caller job:
 
