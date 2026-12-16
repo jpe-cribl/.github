@@ -281,8 +281,11 @@ with CriblControlPlane(
         )
         seed_ok.append(made_dir.returncode == 0 and wrote.returncode == 0)
 
-    # Live Data capture, one Source at a time; the Exec window covers a 60-second interval.
-    windows = {"apple_unified_logs": 60, "file": 60, "exec": 150}
+    def capture_seconds(source_id):
+        """Two of the Source's own polling intervals plus margin; 60 seconds for streaming Sources."""
+        interval = sources_by_id[source_id].get("interval")
+        return int(interval) * 2 + 30 if isinstance(interval, (int, float)) and interval > 0 else 60
+
     missing = []
     for source_type, source_id in named_sources:
         # The File Source only sees lines appended while the capture runs.
@@ -291,7 +294,7 @@ with CriblControlPlane(
             seeder.start()
         try:
             input_id = capture_one_event(
-                client, source_type, source_id, windows[source_type]
+                client, source_type, source_id, capture_seconds(source_id)
             )
         except Exception as error:
             print(f"Live Data capture for {source_id} failed: {type(error).__name__}: {error}", flush=True)
