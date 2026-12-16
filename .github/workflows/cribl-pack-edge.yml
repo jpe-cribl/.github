@@ -1,103 +1,109 @@
-name: Cribl Pack Edge Gate (reusable)
+name: Cribl Edge pack import (reusable)
 
 on:
   workflow_call:
-    inputs:
-      cribl_version:
-        description: Cribl Edge version, looked up in Cribl's published version list.
-        type: string
-        required: false
-        default: '4.20.4'
-      ul_source:
-        description: ID of the Apple Unified Logs Source in the pack.
-        type: string
-        required: true
-      file_source:
-        description: ID of the File Source in the pack.
-        type: string
-        required: true
-      exec_source:
-        description: ID of the Exec Source in the pack.
-        type: string
-        required: true
-      file_seed_path:
-        description: File path consumed by the pack's File Source.
-        type: string
-        required: true
 
 permissions:
   contents: read
 
 jobs:
   edge-gate:
-    name: Build and verify pack on Cribl Edge
+    name: Build and import pack on Cribl Edge
     runs-on: macos-latest
-    timeout-minutes: 20 # pr-policy: timeout-exception installs Cribl Edge and waits for live Source events
+    timeout-minutes: 10
     env:
-      CRIBL_API_URL: http://127.0.0.1:9420/api/v1
-      CRIBL_USERS_FILE: /opt/cribl/local/cribl/auth/users.json
-      CRIBL_VERSION: ${{ inputs.cribl_version }}
-      UL_SOURCE: ${{ inputs.ul_source }}
-      FILE_SOURCE: ${{ inputs.file_source }}
-      EXEC_SOURCE: ${{ inputs.exec_source }}
-      FILE_SEED_PATH: ${{ inputs.file_seed_path }}
+      CRIBL_HOST: http://127.0.0.1:9420
     steps:
       - name: Checkout caller pack
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 
-      - name: Download Cribl version manifest
-        run: curl -fsSL --retry 3 https://cdn.cribl.io/dl/cribl_version_urls.json -o "$RUNNER_TEMP/versions.json"
-
-      - name: Select macOS package
-        id: package
-        run: >-
-          jq -er --arg v "$CRIBL_VERSION"
-          '.[] | select(.version == $v) | .macos_edge_pkg | select(startswith("https://")) | "url=\(.)"'
-          "$RUNNER_TEMP/versions.json" >> "$GITHUB_OUTPUT"
-
-      - name: Download Cribl Edge
-        env:
-          PACKAGE_URL: ${{ steps.package.outputs.url }}
-        run: curl -fsSL --retry 3 "$PACKAGE_URL" -o "$RUNNER_TEMP/cribl-edge.pkg"
-
-      - name: Install Cribl Edge
-        run: sudo installer -pkg "$RUNNER_TEMP/cribl-edge.pkg" -target /
-
-      - name: Checkout shared scripts
+      - name: Checkout shared pack builder
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: jpe-cribl/.github
-          ref: ${{ job.workflow_sha }}
+          ref: v0
           path: .gh-shared
-          sparse-checkout: |
-            scripts
-            tests/edge
+          sparse-checkout: scripts/build-crbl.sh
+          sparse-checkout-cone-mode: false
           persist-credentials: false
 
       - name: Build caller pack
         env:
           REPO_NAME: ${{ github.event.repository.name }}
-          TAG_NAME: edge-gate-${{ github.run_id }}-${{ github.run_attempt }}
+          TAG_NAME: edge-import-${{ github.run_id }}-${{ github.run_attempt }}
         run: bash .gh-shared/scripts/build-crbl.sh
 
-      - name: Create gate environment
-        run: python3 -m venv "$RUNNER_TEMP/cribl-edge-gate-venv"
-
-      - name: Install gate dependencies
+      - name: Download Cribl Edge 4.20.4
         run: >-
-          "$RUNNER_TEMP/cribl-edge-gate-venv/bin/python" -m pip install --disable-pip-version-check
-          'cribl-control-plane==0.15.0' 'PyYAML==6.0.3'
+          curl -fsSL --retry 3 https://cdn.cribl.io/dl/4.20.4/cribl-4.20.4-9651be2b-darwin-universal.pkg
+          -o "$RUNNER_TEMP/cribl-edge.pkg"
 
-      - name: Test gate assertions
-        run: '"$RUNNER_TEMP/cribl-edge-gate-venv/bin/python" -m unittest discover -s .gh-shared/tests/edge'
+      - name: Install Cribl Edge
+        run: sudo installer -pkg "$RUNNER_TEMP/cribl-edge.pkg" -target /
 
-      - name: Create the File Source directory
-        run: sudo mkdir -p "$(dirname -- "$FILE_SEED_PATH")"
+      - name: Wait for Cribl Edge
+        run: curl -fsS --retry 20 --retry-all-errors --retry-delay 2 --max-time 3 "$CRIBL_HOST/api/v1/health"
 
-      - name: Prepare the File Source test file
-        run: sudo touch "$FILE_SEED_PATH"
+      - name: Generate a runner-only password
+        run: >-
+          install -m 600 /dev/null "$RUNNER_TEMP/edge-password"
+          && openssl rand -hex 24 > "$RUNNER_TEMP/edge-password"
 
-      - name: Install pack and verify Source events
-        run: '"$RUNNER_TEMP/cribl-edge-gate-venv/bin/python" .gh-shared/scripts/cribl-edge-gate.py'
+      # Cribl's documented manual replacement uses a password field in JSON Lines.
+      - name: Stage the local account update
+        shell: bash
+        run: >-
+          umask 077 && sudo jq -c --rawfile password "$RUNNER_TEMP/edge-password"
+          'if .username == "admin" then del(.passwd) | .password = ($password | rtrimstr("\n")) else . end'
+          /opt/cribl/local/cribl/auth/users.json | tee "$RUNNER_TEMP/edge-users.json" > /dev/null
+
+      - name: Apply the local account update
+        shell: bash
+        run: cat "$RUNNER_TEMP/edge-users.json" | sudo tee /opt/cribl/local/cribl/auth/users.json | wc -l
+
+      - name: Restart Cribl Edge
+        run: sudo /opt/cribl/bin/cribl restart
+
+      - name: Wait for Cribl Edge after restart
+        run: curl -fsS --retry 20 --retry-all-errors --retry-delay 2 --max-time 3 "$CRIBL_HOST/api/v1/health"
+
+      - name: Authenticate to Cribl Edge
+        shell: bash
+        run: >-
+          umask 077 && jq -nc --rawfile password "$RUNNER_TEMP/edge-password"
+          '{username: "admin", password: ($password | rtrimstr("\n"))}'
+          | curl -fsS --noproxy '*' --max-time 10 --header 'Content-Type: application/json'
+          --data-binary @- "$CRIBL_HOST/api/v1/auth/login"
+          | jq -er '.token | strings | select(test("^[A-Za-z0-9._-]+$")) | "Authorization: Bearer \(.)"'
+          > "$RUNNER_TEMP/edge-authorization"
+
+      - name: Upload the pack
+        run: >-
+          curl -fsS --noproxy '*' --max-time 30 --request PUT
+          --header "@$RUNNER_TEMP/edge-authorization" --header 'Content-Type: application/octet-stream'
+          --url-query "filename=$(basename "$OUT_LATEST")" --data-binary "@$OUT_LATEST"
+          --output "$RUNNER_TEMP/edge-upload.json" "$CRIBL_HOST/api/v1/packs"
+
+      - name: Import the pack
+        shell: bash
+        run: >-
+          jq -ec --arg id "$(jq -er .name package.json)"
+          '.source | strings | select(length > 0) | {source: ., $id}' "$RUNNER_TEMP/edge-upload.json"
+          | curl -fsS --noproxy '*' --max-time 30
+          --header "@$RUNNER_TEMP/edge-authorization" --header 'Content-Type: application/json'
+          --data-binary @- --output /dev/null "$CRIBL_HOST/api/v1/packs"
+
+      - name: Verify the installed pack ID
+        shell: bash
+        run: >-
+          curl -fsS --noproxy '*' --retry 15 --retry-all-errors --retry-delay 2 --retry-max-time 35 --max-time 5
+          --header "@$RUNNER_TEMP/edge-authorization" "$CRIBL_HOST/api/v1/packs/$(jq -er '.name | @uri' package.json)"
+          | jq -er --arg id "$(jq -er .name package.json)" '.items[].id | select(. == $id)'
+
+      - name: Remove temporary authentication and upload files
+        if: always()
+        run: >-
+          rm -f -- "$RUNNER_TEMP/edge-password" "$RUNNER_TEMP/edge-users.json"
+          "$RUNNER_TEMP/edge-authorization" "$RUNNER_TEMP/edge-upload.json"
