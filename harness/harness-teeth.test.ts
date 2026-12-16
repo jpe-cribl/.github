@@ -24,8 +24,26 @@ import {
   detectPackTypeFromName,
   matchRoute,
 } from "./cribl-client.js";
+import { bootstrapAccount } from "./global-setup.js";
 import { parseRouteFilter, parseSimpleFilter } from "./parse-filter.js";
 import { assertPartialMatch } from "./test-helpers.js";
+
+describe("test authentication", () => {
+  it("requires explicit credentials", () => {
+    expect(() => new CriblClient()).toThrow(/CRIBL_USER/);
+    expect(() => new CriblClient({ username: " " })).toThrow(/CRIBL_PASS/);
+  });
+
+  it("accepts only a single named bootstrap account", () => {
+    const record = JSON.stringify({ username: "fixture", roles: [] });
+    expect(bootstrapAccount(record).roles).toEqual([]);
+    for (const invalid of ["", "{}", "{", `${record}\n${record}`]) {
+      expect(() => bootstrapAccount(invalid)).toThrow(
+        /^Expected one Cribl bootstrap account$/,
+      );
+    }
+  });
+});
 
 describe("assertPartialMatch (teeth)", () => {
   it("passes when actual matches expected exactly", () => {
