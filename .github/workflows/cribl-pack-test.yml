@@ -43,7 +43,7 @@ jobs:
     permissions:
       contents: read
     outputs:
-      matrix: ${{ steps.resolve.outputs.matrix }}
+      matrix: ${{ steps.override.outputs.matrix || steps.resolve.outputs.matrix }}
     steps:
       - name: Check out the pack manifest
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -62,8 +62,20 @@ jobs:
           sparse-checkout: scripts/select-cribl-versions.jq
           sparse-checkout-cone-mode: false
 
-      - name: Resolve test matrix
+      - name: Use the caller's versions
+        id: override
+        if: inputs.cribl_versions != ''
+        shell: bash
+        env:
+          CRIBL_VERSIONS: ${{ inputs.cribl_versions }}
+        run: >-
+          jq -nec --arg override "$CRIBL_VERSIONS" --slurpfile pack package.json
+          -f .gh-shared/scripts/select-cribl-versions.jq
+          | sed 's/^/matrix=/' | tee -a "$GITHUB_OUTPUT"
+
+      - name: Resolve test matrix from Cribl's version manifest
         id: resolve
+        if: inputs.cribl_versions == ''
         shell: bash
         env:
           CRIBL_VERSIONS: ${{ inputs.cribl_versions }}
