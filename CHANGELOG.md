@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.4.0](https://github.com/jpe-cribl/.github/compare/v0.3.4...v0.4.0) (2026-12-16)
+
+
+### Features
+
+* load the Cribl rules plugin for Claude Code ([2da5714](https://github.com/jpe-cribl/.github/commit/2da5714952cc3e7ed2e0a1eb842e729053a3f2ee))
+* load the Cribl rules plugin for Claude Code ([#79](https://github.com/jpe-cribl/.github/issues/79)) ([c663e99](https://github.com/jpe-cribl/.github/commit/c663e99f34a5ab0ecc7a539b9895b2ce8aab8f50))
+* test packs against latest and the previous four minors automatically ([#78](https://github.com/jpe-cribl/.github/issues/78)) ([f5c6aaf](https://github.com/jpe-cribl/.github/commit/f5c6aaf752c0a9bbec8b8978b5976c787a2cf798))
+
+
+### Bug Fixes
+
+* isolate Stream test authentication per service container ([#81](https://github.com/jpe-cribl/.github/issues/81)) ([df73dc5](https://github.com/jpe-cribl/.github/commit/df73dc5840caf6f417a5a1cc39419b645fcd7a02))
+
 ## [0.3.4](https://github.com/jpe-cribl/.github/compare/v0.3.3...v0.3.4) (2026-12-16)
 
 
