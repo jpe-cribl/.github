@@ -1,0 +1,7 @@
+minimumReleaseAge: 10080
+
+allowBuilds:
+  esbuild: true
+minimumReleaseAgeExclude:
+  # Renovate security update: tar@8.0.4
+  - tar@8.0.4

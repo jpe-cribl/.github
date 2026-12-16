@@ -44,7 +44,7 @@ jobs:
   validate:
     name: Validate pack structure
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 10 || 10 }} # pr-policy: timeout-exception Cribl service container startup and test matrix
+    timeout-minutes: 10
     env:
       PACK_TYPE: ${{ inputs.pack_type }}
     steps:
@@ -80,7 +80,7 @@ jobs:
     # is visible regardless of sibling outcomes.
     name: Test pack pipelines (Cribl ${{ matrix.cribl.version }})
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 25 || 30 }} # pr-policy: timeout-exception Cribl service container startup and test matrix
+    timeout-minutes: 25 # pr-policy: timeout-exception Cribl service container startup and test matrix
     needs: validate
     strategy:
       fail-fast: false
@@ -89,6 +89,7 @@ jobs:
     continue-on-error: ${{ !matrix.cribl.required }}
     env:
       PACK_TYPE: ${{ inputs.pack_type }}
+      PACK_DIR: ${{ github.workspace }}
     services:
       cribl:
         image: cribl/cribl:${{ matrix.cribl.version }}
@@ -105,13 +106,15 @@ jobs:
       - name: Checkout pack
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Checkout shared scripts
+      - name: Checkout shared harness and scripts
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: jpe-cribl/.github
           ref: ${{ job.workflow_sha }}
           path: .gh-shared
-          sparse-checkout: scripts
+          sparse-checkout: |
+            harness
+            scripts
           persist-credentials: false
 
       - name: Setup pnpm
@@ -125,18 +128,18 @@ jobs:
         with:
           node-version: ${{ inputs.node_version }}
           cache: pnpm
-          cache-dependency-path: tests/pnpm-lock.yaml
+          cache-dependency-path: .gh-shared/harness/pnpm-lock.yaml
 
       - name: Install dependencies
-        working-directory: tests
+        working-directory: .gh-shared/harness
         run: pnpm install --frozen-lockfile
 
       - name: Lint + format check (Biome)
-        working-directory: tests
+        working-directory: .gh-shared/harness
         run: pnpm run lint
 
       - name: Type check
-        working-directory: tests
+        working-directory: .gh-shared/harness
         run: pnpm run typecheck
 
       - name: Wait for Cribl health endpoint
@@ -147,7 +150,7 @@ jobs:
           interval: 2000
 
       - name: Run Vitest suite
-        working-directory: tests
+        working-directory: .gh-shared/harness
         env:
           CRIBL_HOST: localhost
           CRIBL_PORT: '9000'
