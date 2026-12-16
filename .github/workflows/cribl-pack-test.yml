@@ -16,14 +16,9 @@ on:
         type: string
         required: true
       cribl_versions:
-        description: >-
-          JSON array of {version, required} objects — one parallel test leg
-          per entry. `required: true` blocks merges on failure; `required:
-          false` is best-effort. Default: `latest` (N) plus the last patches
-          of N-1 and N-2 minors. Bump all three when `latest` rolls over to
-          a new minor.
+        description: "Empty = latest plus the newest patch of each of the previous 4 minors, from Cribl's version manifest"
         type: string
-        default: '[{"version":"latest","required":true},{"version":"4.17.1","required":false},{"version":"4.16.1","required":false}]'
+        default: ''
       node_version:
         description: 'Node.js version for the test runner.'
         type: string
@@ -41,6 +36,55 @@ permissions:
   contents: read
 
 jobs:
+  versions:
+    name: Select Cribl versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
+    outputs:
+      matrix: ${{ steps.override.outputs.matrix || steps.resolve.outputs.matrix }}
+    steps:
+      - name: Check out the pack manifest
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          sparse-checkout: package.json
+          sparse-checkout-cone-mode: false
+
+      - name: Check out the shared version selector
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: jpe-cribl/.github
+          ref: ${{ job.workflow_sha }}
+          path: .gh-shared
+          persist-credentials: false
+          sparse-checkout: scripts/select-cribl-versions.jq
+          sparse-checkout-cone-mode: false
+
+      - name: Use the caller's versions
+        id: override
+        if: inputs.cribl_versions != ''
+        shell: bash
+        env:
+          CRIBL_VERSIONS: ${{ inputs.cribl_versions }}
+        run: >-
+          jq -nec --arg override "$CRIBL_VERSIONS" --slurpfile pack package.json
+          -f .gh-shared/scripts/select-cribl-versions.jq
+          | sed 's/^/matrix=/' | tee -a "$GITHUB_OUTPUT"
+
+      - name: Resolve test matrix from Cribl's version manifest
+        id: resolve
+        if: inputs.cribl_versions == ''
+        shell: bash
+        env:
+          CRIBL_VERSIONS: ${{ inputs.cribl_versions }}
+        run: >-
+          curl -fsSL --retry 3 https://cdn.cribl.io/dl/cribl_version_urls.json
+          | jq -ec --arg override "$CRIBL_VERSIONS" --slurpfile pack package.json
+          -f .gh-shared/scripts/select-cribl-versions.jq
+          | sed 's/^/matrix=/' | tee -a "$GITHUB_OUTPUT"
+
   validate:
     name: Validate pack structure
     runs-on: ubuntu-latest
@@ -83,11 +127,11 @@ jobs:
     name: Test pack pipelines (Cribl ${{ matrix.cribl.version }})
     runs-on: ubuntu-latest
     timeout-minutes: 25 # pr-policy: timeout-exception Cribl service container startup and test matrix
-    needs: validate
+    needs: [validate, versions]
     strategy:
       fail-fast: false
       matrix:
-        cribl: ${{ fromJSON(inputs.cribl_versions) }}
+        cribl: ${{ fromJSON(needs.versions.outputs.matrix) }}
     continue-on-error: ${{ !matrix.cribl.required }}
     env:
       PACK_TYPE: ${{ inputs.pack_type }}
@@ -156,6 +200,5 @@ jobs:
         env:
           CRIBL_HOST: localhost
           CRIBL_PORT: '9000'
-          CRIBL_USER: admin
-          CRIBL_PASS: admin
+          CRIBL_TEST_CONTAINER: ${{ job.services.cribl.id }}
         run: pnpm run test
