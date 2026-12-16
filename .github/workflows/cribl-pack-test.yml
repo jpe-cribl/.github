@@ -16,14 +16,9 @@ on:
         type: string
         required: true
       cribl_versions:
-        description: >-
-          JSON array of {version, required} objects — one parallel test leg
-          per entry. `required: true` blocks merges on failure; `required:
-          false` is best-effort. Default: `latest` (N) plus the last patches
-          of N-1 and N-2 minors. Bump all three when `latest` rolls over to
-          a new minor.
+        description: "Empty = latest plus the newest patch of each of the previous 4 minors, from Cribl's version manifest"
         type: string
-        default: '[{"version":"latest","required":true},{"version":"4.17.1","required":false},{"version":"4.16.1","required":false}]'
+        default: ''
       node_version:
         description: 'Node.js version for the test runner.'
         type: string
@@ -41,6 +36,34 @@ permissions:
   contents: read
 
 jobs:
+  versions:
+    name: Select Cribl versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    outputs:
+      matrix: ${{ steps.resolve.outputs.matrix }}
+    steps:
+      - name: Resolve test matrix
+        id: resolve
+        env:
+          CRIBL_VERSIONS: ${{ inputs.cribl_versions }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$CRIBL_VERSIONS" ]]; then
+            matrix="$(jq -ec 'if type == "array" and length > 0 then . else error("cribl_versions must be a non-empty JSON array") end' <<< "$CRIBL_VERSIONS")"
+          else
+            # Newest stable release (required) plus the newest patch of each of the four previous minors.
+            matrix="$(curl -fsSL --retry 3 https://cdn.cribl.io/dl/cribl_version_urls.json | jq -ec '
+              map(.version | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$")) | split(".") | map(tonumber))
+              | group_by(.[0:2]) | map(max) | sort | .[-5:] | reverse
+              | to_entries | map({version: (.value | map(tostring) | join(".")), required: (.key == 0)})
+              | if length == 0 then error("no stable Cribl versions in the manifest") else . end
+            ')"
+          fi
+          echo "Cribl versions: ${matrix}"
+          printf 'matrix=%s\n' "$matrix" >> "$GITHUB_OUTPUT"
+
   validate:
     name: Validate pack structure
     runs-on: ubuntu-latest
@@ -83,11 +106,11 @@ jobs:
     name: Test pack pipelines (Cribl ${{ matrix.cribl.version }})
     runs-on: ubuntu-latest
     timeout-minutes: 25 # pr-policy: timeout-exception Cribl service container startup and test matrix
-    needs: validate
+    needs: [validate, versions]
     strategy:
       fail-fast: false
       matrix:
-        cribl: ${{ fromJSON(inputs.cribl_versions) }}
+        cribl: ${{ fromJSON(needs.versions.outputs.matrix) }}
     continue-on-error: ${{ !matrix.cribl.required }}
     env:
       PACK_TYPE: ${{ inputs.pack_type }}
