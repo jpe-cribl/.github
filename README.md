@@ -68,7 +68,8 @@ repository.
 - `cribl_versions`: optional JSON array of `{version, required}` objects. Leave
   it empty to test the newest Cribl release (required) plus the newest patch of
   each of the four previous minors (optional), read from Cribl's version
-  manifest on every run.
+  manifest on every run. Versions below the pack's `minLogStreamVersion` are
+  skipped, because Cribl refuses to install the pack on them.
 - `node_version`: defaults to `lts/*`.
 - `yq_version`: defaults to `4.44.5`.
 
