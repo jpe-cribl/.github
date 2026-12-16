@@ -73,11 +73,12 @@ repository.
 
 ### Release
 
-`cribl-pack-tag.yml` checks the package version on `main`, creates and pushes
-its `v<version>` tag when missing, then calls `cribl-pack-release.yml` in the
-same workflow run. The shared release creates or reuses the GitHub Release,
-builds and attaches the `.crbl` archive, publishes the release, and moves the
-`latest` tag.
+`cribl-pack-tag.yml` checks the package version on `main` and creates and pushes
+its `v<version>` tag when missing. It runs `cribl-pack-release.yml` in the same
+workflow run after creating and pushing a new tag, or when an existing tag has
+no GitHub Release or only a draft. It skips tags with published releases. The
+shared release creates or reuses the GitHub Release, builds and attaches the
+`.crbl` archive, publishes the release, and moves the `latest` tag.
 
 Child packs call the tag workflow from one thin caller:
 

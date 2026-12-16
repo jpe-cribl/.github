@@ -17,7 +17,7 @@ jobs:
     permissions:
       contents: write
     outputs:
-      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.push_tag.outputs.tag || steps.existing_tag.outputs.tag }}
     steps:
       - name: Checkout main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -38,17 +38,41 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: git ls-remote --exit-code --tags origin "refs/tags/v${VERSION}"
 
-      - name: Create and push version tag
+      - name: Create version tag
         if: steps.tag_check.outcome == 'failure'
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: git tag "v${VERSION}" && git push origin "v${VERSION}"
+        run: git tag "v${VERSION}"
+
+      - name: Push version tag
+        id: push_tag
+        if: steps.tag_check.outcome == 'failure'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: git push origin "v${VERSION}" && echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Check release status for existing tag
+        id: release_status
+        if: steps.tag_check.outcome == 'success'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: echo "draft=$(gh release view "v${VERSION}" --json isDraft --jq .isDraft)" >> "$GITHUB_OUTPUT"
+
+      - name: Resume an unpublished existing tag
+        id: existing_tag
+        if: steps.tag_check.outcome == 'success' && (steps.release_status.outcome == 'failure' || steps.release_status.outputs.draft == 'true')
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
 
   release:
     name: Run the shared pack release
     needs: tag
+    if: needs.tag.outputs.tag != ''
     uses: jpe-cribl/.github/.github/workflows/cribl-pack-release.yml@v0
     with:
-      tag: v${{ needs.tag.outputs.version }}
+      tag: ${{ needs.tag.outputs.tag }}
     permissions:
       contents: write
