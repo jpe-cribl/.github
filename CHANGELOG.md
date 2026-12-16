@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.2.0](https://github.com/jpe-cribl/.github/compare/v0.1.1...v0.2.0) (2026-12-15)
+## [0.2.0](https://github.com/jpe-cribl/.github/compare/v0.1.1...v0.2.0) (2026-12-16)
 
 
 ### Features
