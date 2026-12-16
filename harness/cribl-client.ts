@@ -114,8 +114,11 @@ export class CriblClient {
   constructor(options: CriblClientOptions = {}) {
     this.host = options.host ?? "localhost";
     this.port = options.port ?? 9000;
-    this.username = options.username ?? "admin";
-    this.password = options.password ?? "admin";
+    if (!options.username?.trim() || !options.password?.trim()) {
+      throw new Error("Set CRIBL_USER and CRIBL_PASS for the test instance");
+    }
+    this.username = options.username;
+    this.password = options.password;
     this.scheme = options.scheme ?? "http";
   }
 
@@ -133,9 +136,7 @@ export class CriblClient {
       }),
     });
     if (!response.ok) {
-      throw new Error(
-        `Cribl login failed: HTTP ${response.status} ${await response.text()}`,
-      );
+      throw new Error(`Cribl login failed: HTTP ${response.status}`);
     }
     const body = (await response.json()) as { token: string };
     return body.token;

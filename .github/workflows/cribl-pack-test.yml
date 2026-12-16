@@ -156,6 +156,5 @@ jobs:
         env:
           CRIBL_HOST: localhost
           CRIBL_PORT: '9000'
-          CRIBL_USER: admin
-          CRIBL_PASS: admin
+          CRIBL_TEST_CONTAINER: ${{ job.services.cribl.id }}
         run: pnpm run test
