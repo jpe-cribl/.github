@@ -73,11 +73,37 @@ repository.
 
 ### Release
 
-`cribl-pack-release.yml` builds `.crbl` archives and uploads them to a draft
-release.
+`cribl-pack-tag.yml` checks the package version on `main`, creates and pushes
+its `v<version>` tag when missing, then calls `cribl-pack-release.yml` in the
+same workflow run. The shared release creates or reuses the GitHub Release,
+builds and attaches the `.crbl` archive, publishes the release, and moves the
+`latest` tag.
+
+Child packs call the tag workflow from one thin caller:
+
+```yaml
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: [package.json]
+
+permissions: {}
+
+jobs:
+  release:
+    uses: jpe-cribl/.github/.github/workflows/cribl-pack-tag.yml@v0
+    permissions:
+      contents: write
+```
+
+`cribl-pack-release.yml` can also be called directly by existing tag release
+workflows. It now completes the full draft, build, publish, and `latest` tag
+sequence.
 
 - `additional_files`: optional space-separated paths; defaults to empty.
-- `tag`: draft release tag; defaults to the caller's `github.ref_name`.
+- `tag`: release tag; defaults to the caller's `github.ref_name`.
 
 Caller job:
 
@@ -85,6 +111,8 @@ Caller job:
 jobs:
   release:
     uses: jpe-cribl/.github/.github/workflows/cribl-pack-release.yml@v0
+    permissions:
+      contents: write
 ```
 
 ### End-to-end

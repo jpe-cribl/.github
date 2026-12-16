@@ -1,0 +1,54 @@
+name: Cribl Pack Tag and Release (reusable)
+
+# Call from a push to main. The release runs as a dependent job in this same
+# workflow because tags pushed with GITHUB_TOKEN do not start other workflows.
+
+on:
+  workflow_call:
+
+permissions:
+  contents: write
+
+jobs:
+  tag:
+    name: Ensure the package version tag exists
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Read package version
+        id: version
+        run: echo "version=$(jq -r .version package.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Validate package version
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: '[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(RC|TC)[0-9]+)?$ ]]'
+
+      - name: Check for the version tag
+        id: tag_check
+        continue-on-error: true
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: git ls-remote --exit-code --tags origin "refs/tags/v${VERSION}"
+
+      - name: Create and push version tag
+        if: steps.tag_check.outcome == 'failure'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: git tag "v${VERSION}" && git push origin "v${VERSION}"
+
+  release:
+    name: Run the shared pack release
+    needs: tag
+    uses: jpe-cribl/.github/.github/workflows/cribl-pack-release.yml@v0
+    with:
+      tag: v${{ needs.tag.outputs.version }}
+    permissions:
+      contents: write
