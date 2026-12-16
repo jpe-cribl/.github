@@ -52,28 +52,26 @@ jobs:
           sparse-checkout: package.json
           sparse-checkout-cone-mode: false
 
+      - name: Check out the shared version selector
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: jpe-cribl/.github
+          ref: ${{ job.workflow_sha }}
+          path: .gh-shared
+          persist-credentials: false
+          sparse-checkout: scripts/select-cribl-versions.jq
+          sparse-checkout-cone-mode: false
+
       - name: Resolve test matrix
         id: resolve
+        shell: bash
         env:
           CRIBL_VERSIONS: ${{ inputs.cribl_versions }}
-        run: |
-          set -euo pipefail
-          if [[ -n "$CRIBL_VERSIONS" ]]; then
-            matrix="$(jq -ec 'if type == "array" and length > 0 then . else error("cribl_versions must be a non-empty JSON array") end' <<< "$CRIBL_VERSIONS")"
-          else
-            # Newest stable release (required) plus the newest patch of each of the four previous minors,
-            # skipping versions below the pack's declared minLogStreamVersion, which Cribl refuses to install on.
-            min="$(jq -r '.minLogStreamVersion // "0.0.0"' package.json)"
-            matrix="$(curl -fsSL --retry 3 https://cdn.cribl.io/dl/cribl_version_urls.json | jq -ec --arg min "$min" '
-              ($min | split(".") | map(tonumber)) as $floor
-              | map(.version | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$")) | split(".") | map(tonumber))
-              | group_by(.[0:2]) | map(max) | sort | map(select(. >= $floor)) | .[-5:] | reverse
-              | to_entries | map({version: (.value | map(tostring) | join(".")), required: (.key == 0)})
-              | if length == 0 then error("no stable Cribl version at or above the pack minLogStreamVersion") else . end
-            ')"
-          fi
-          echo "Cribl versions: ${matrix}"
-          printf 'matrix=%s\n' "$matrix" >> "$GITHUB_OUTPUT"
+        run: >-
+          curl -fsSL --retry 3 https://cdn.cribl.io/dl/cribl_version_urls.json
+          | jq -ec --arg override "$CRIBL_VERSIONS" --slurpfile pack package.json
+          -f .gh-shared/scripts/select-cribl-versions.jq
+          | sed 's/^/matrix=/' | tee -a "$GITHUB_OUTPUT"
 
   validate:
     name: Validate pack structure
