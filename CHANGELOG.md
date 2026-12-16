@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.3](https://github.com/jpe-cribl/.github/compare/v0.3.2...v0.3.3) (2026-12-16)
+
+
+### Bug Fixes
+
+* pass the shared yamllint config through the action config input ([#74](https://github.com/jpe-cribl/.github/issues/74)) ([cbd138d](https://github.com/jpe-cribl/.github/commit/cbd138db7b5aef9da5a1e979ddebe8b9e9bb524a))
+* pass the shared yamllint config through the action's config input ([cbd138d](https://github.com/jpe-cribl/.github/commit/cbd138db7b5aef9da5a1e979ddebe8b9e9bb524a))
+
 ## [0.3.2](https://github.com/jpe-cribl/.github/compare/v0.3.1...v0.3.2) (2026-12-16)
 
 
