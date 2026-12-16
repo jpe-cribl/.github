@@ -49,7 +49,10 @@ jobs:
         if: steps.tag_check.outcome == 'failure'
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: git push origin "v${VERSION}" && echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
+        # A rejected push is fine when a concurrent run already pushed the same tag.
+        run: |
+          git push origin "v${VERSION}" || git ls-remote --exit-code --tags origin "refs/tags/v${VERSION}"
+          echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
 
       - name: Check release status for existing tag
         id: release_status
