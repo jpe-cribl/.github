@@ -118,12 +118,26 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release edit "$TAG_NAME" --draft=false
 
-      # Only GitHub's latest release moves `latest`, so a rerun for an older or prerelease tag cannot roll it back.
+  latest:
+    name: Point latest at the latest release
+    needs: release
+    if: ${{ !contains(inputs.tag || github.ref_name, '-RC') && !contains(inputs.tag || github.ref_name, '-TC') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    # One update at a time per repository; every run points `latest` at GitHub's current latest release, so run order cannot leave it on an older tag.
+    concurrency:
+      group: cribl-pack-latest-${{ github.repository }}
+      cancel-in-progress: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
       - name: Move latest tag
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          case "$TAG_NAME" in *-RC*|*-TC*) echo "$TAG_NAME is a prerelease; latest unchanged."; exit 0 ;; esac
           LATEST_RELEASE=$(gh release view --json tagName --jq .tagName)
-          [ "$LATEST_RELEASE" = "$TAG_NAME" ] || { echo "$TAG_NAME is not the latest release; latest unchanged."; exit 0; }
-          git tag -f latest "$TAG_NAME" && git push -f origin refs/tags/latest
+          git fetch origin "refs/tags/$LATEST_RELEASE:refs/tags/$LATEST_RELEASE"
+          git tag -f latest "$LATEST_RELEASE" && git push -f origin refs/tags/latest
