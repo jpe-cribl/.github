@@ -72,7 +72,9 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-        run: echo "draft=$(gh release view "v${VERSION}" --json isDraft --jq .isDraft)" >> "$GITHUB_OUTPUT"
+        run: |
+          draft=$(gh release view "v${VERSION}" --json isDraft --jq .isDraft)
+          echo "draft=${draft}" >> "$GITHUB_OUTPUT"
 
       - name: Resume an unpublished existing tag
         id: existing_tag
