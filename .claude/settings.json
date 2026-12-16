@@ -1,0 +1,13 @@
+{
+  "extraKnownMarketplaces": {
+    "vct-cribl": {
+      "source": {
+        "source": "github",
+        "repo": "VisiCore/vct-cribl-pack-validator"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "visicore-cribl@vct-cribl": true
+  }
+}

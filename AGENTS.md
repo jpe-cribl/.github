@@ -18,6 +18,10 @@ metrics and internal telemetry.
 
 ## Domain conventions
 
+- Cribl pack rules: the `cribl` skill in `VisiCore/vct-cribl-pack-validator`.
+  Claude Code loads it through `.claude/settings.json` (plugin
+  `visicore-cribl@vct-cribl`); without access to that repo, the import is
+  skipped.
 - Keep generic pack scaffolding in `cc-stream-pack-template`; route changes to
   shared pack files through that template.
 - The `package.json` version on `main` sets a pack's version;
