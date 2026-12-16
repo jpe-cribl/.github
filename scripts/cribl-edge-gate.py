@@ -141,19 +141,25 @@ def login_token(api_url):
         )
 
 
-def append_file_seed(marker, result):
-    try:
-        subprocess.run(
-            ["sudo", "tee", "-a", os.environ["FILE_SEED_PATH"]],
-            input=json.dumps({"edge_gate": marker, "timestamp": time.time()}) + "\n",
-            text=True,
-            stdout=subprocess.DEVNULL,
-            check=True,
-        )
-    except (OSError, subprocess.CalledProcessError):
-        result.append(False)
-    else:
-        result.append(True)
+def seed_file_until_capture(marker, stop, failures):
+    delay = 5
+    while not stop.wait(delay):
+        try:
+            subprocess.run(
+                ["sudo", "-n", "tee", "-a", os.environ["FILE_SEED_PATH"]],
+                input=json.dumps({"edge_gate": marker, "timestamp": time.time()})
+                + "\n",
+                text=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=True,
+                timeout=10,
+            )
+        except (OSError, subprocess.SubprocessError) as error:
+            failures.append(type(error).__name__)
+            return
+        # A tail-only Source may discover the file after the first append.
+        delay = 10
 
 
 def verify_captures(client, pack_id, selected):
@@ -165,11 +171,13 @@ def verify_captures(client, pack_id, selected):
             else 60
         )
         marker = str(uuid4()) if source_type == "file" else None
-        seeded = []
+        seed_failures = []
+        stop = threading.Event()
         seeder = None
         if marker:
-            # A tail-only File Source must see the append during the capture.
-            seeder = threading.Timer(5, append_file_seed, args=(marker, seeded))
+            seeder = threading.Thread(
+                target=seed_file_until_capture, args=(marker, stop, seed_failures)
+            )
             seeder.start()
         try:
             input_id = capture_one_event(
@@ -181,9 +189,13 @@ def verify_captures(client, pack_id, selected):
             )
         finally:
             if seeder:
+                stop.set()
                 seeder.join()
-                if seeded != [True]:
-                    fail(f"Could not append the test event for Source {source_id}.")
+                if seed_failures:
+                    fail(
+                        f"Could not append the test event for Source {source_id}: "
+                        f"{seed_failures[0]}."
+                    )
         if input_id is None:
             fail(f"Live Data captured no matching event for Source {source_id}.")
         print(f"Live Data event from {input_id}", flush=True)

@@ -1,11 +1,12 @@
 """Offline checks for the reusable Edge gate."""
 
 import io
+import json
 import runpy
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 gate = runpy.run_path(
     str(Path(__file__).resolve().parents[2] / "scripts/cribl-edge-gate.py")
@@ -69,6 +70,54 @@ class GateTests(unittest.TestCase):
                     "file:pack.logs",
                 )
         self.assertIn('edge_gate === "seed"', capture.call_args.kwargs["filter_"])
+
+    @patch.dict("os.environ", {"FILE_SEED_PATH": "/var/log/system.log"})
+    @patch("subprocess.run")
+    def test_file_seeds_repeat_with_one_marker_until_capture_stops(self, run):
+        stop = Mock()
+        stop.wait.side_effect = [False, False, True]
+        failures = []
+        gate["seed_file_until_capture"]("seed", stop, failures)
+        self.assertEqual(stop.wait.call_args_list, [call(5), call(10), call(10)])
+        self.assertEqual(run.call_count, 2)
+        for invocation in run.call_args_list:
+            self.assertEqual(
+                invocation.args[0], ["sudo", "-n", "tee", "-a", "/var/log/system.log"]
+            )
+            self.assertEqual(
+                json.loads(invocation.kwargs["input"])["edge_gate"], "seed"
+            )
+            self.assertEqual(invocation.kwargs["timeout"], 10)
+            self.assertTrue(invocation.kwargs["check"])
+        self.assertEqual(failures, [])
+
+    @patch.dict("os.environ", {"FILE_SEED_PATH": "/var/log/system.log"})
+    @patch("subprocess.run")
+    def test_file_seed_timeout_returns_only_the_error_type(self, run):
+        stop = Mock()
+        stop.wait.return_value = False
+        failures = []
+        run.side_effect = gate["subprocess"].TimeoutExpired("private details", 10)
+        gate["seed_file_until_capture"]("seed", stop, failures)
+        self.assertEqual(failures, ["TimeoutExpired"])
+        run.assert_called_once()
+
+    @patch("threading.Thread")
+    @patch("threading.Event")
+    def test_file_capture_stops_and_joins_seeder_on_failure(self, event, thread):
+        client = Mock()
+        capture = client.system.captures.create
+        capture.side_effect = gate["RequestError"]("private details")
+        error = io.StringIO()
+        with redirect_stderr(error), self.assertRaises(SystemExit):
+            gate["verify_captures"](
+                client, "pack", [("file", "system", {"interval": 60})]
+            )
+        self.assertEqual(capture.call_args.kwargs["duration"], 150)
+        self.assertIn("RequestError", error.getvalue())
+        self.assertNotIn("private details", error.getvalue())
+        event.return_value.set.assert_called_once_with()
+        thread.return_value.join.assert_called_once_with()
 
     def test_complete_disabled_inventory(self):
         expected = {
