@@ -118,5 +118,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release edit "$TAG_NAME" --draft=false
 
+      # Only GitHub's latest release moves `latest`, so a rerun for an older or prerelease tag cannot roll it back.
       - name: Move latest tag
-        run: git tag -f latest "$TAG_NAME" && git push -f origin refs/tags/latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ "$(gh release view --json tagName --jq .tagName)" = "$TAG_NAME" ] || { echo "$TAG_NAME is not the latest release; latest unchanged."; exit 0; }
+          git tag -f latest "$TAG_NAME" && git push -f origin refs/tags/latest
