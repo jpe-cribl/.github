@@ -136,20 +136,8 @@ jobs:
               return 0.0
 
 
-          def status_has_events(statuses, source_type, source_id):
-              typed_id = f"{source_type}:{source_id}"
-              for status in statuses:
-                  data = as_dict(status)
-                  dimensions = data.get("dimensions") or {}
-                  if data.get("id") not in (typed_id, source_id) and dimensions.get("input") != typed_id:
-                      continue
-                  if total_in_events(data) > 0:
-                      return True
-              return False
-
-
-          def raw_metrics_has_events(payload, source_type, source_id):
-              typed_id = f"{source_type}:{source_id}"
+          def raw_metrics_has_events(payload, pack_id, source_type, source_id):
+              typed_id = f"{source_type}:{pack_id}.{source_id}"
               for node in walk(payload):
                   dimensions = node.get("dimensions") or {}
                   if dimensions.get("input") != typed_id and node.get("input") != typed_id:
@@ -163,7 +151,6 @@ jobs:
 
 
           api_url = os.environ["CRIBL_API_URL"].rstrip("/")
-          group_api_url = f"{api_url}/m/default"
           pack_path = Path(os.environ.get("OUT_LATEST", ""))
           if not pack_path.is_file():
               fail("The build step did not produce the caller's .crbl pack.")
@@ -295,25 +282,6 @@ jobs:
               if seed_result.returncode != 0:
                   fail("Could not append a seed event to file_seed_path with sudo.")
 
-              statuses_available = True
-              try:
-                  client.sources.statuses.list(
-                      metrics=True,
-                      type_=True,
-                      server_url=group_api_url,
-                      retries=None,
-                      timeout_ms=5000,
-                  )
-                  metrics_path = "source statuses metrics for group id default"
-                  print(f"Event metrics path: SDK {metrics_path}.")
-              except Exception:
-                  statuses_available = False
-                  metrics_path = "/system/metrics via SDK raw request"
-                  print(
-                      "Event metrics path: SDK raw /system/metrics; "
-                      "source statuses for group id default are unavailable."
-                  )
-
               def fetch_raw_metrics():
                   request = client.sdk_configuration.client.build_request(
                       "GET",
@@ -328,39 +296,50 @@ jobs:
               seen = set()
               event_deadline = time.monotonic() + 120
               while time.monotonic() < event_deadline and len(seen) < 3:
-                  if not statuses_available:
-                      try:
-                          metrics = fetch_raw_metrics()
-                      except Exception:
-                          fail("The SDK raw /system/metrics request failed.")
-                      for source_type, source_id in named_sources:
-                          if raw_metrics_has_events(metrics, source_type, source_id):
-                              seen.add(source_id)
-                  else:
-                      try:
-                          status_items = response_items(
-                              client.sources.statuses.list(
-                                  metrics=True,
-                                  type_=True,
-                                  server_url=group_api_url,
-                                  retries=None,
-                                  timeout_ms=5000,
-                              )
-                          )
-                      except Exception:
-                          fail("The SDK source statuses metrics request failed.")
-                      for source_type, source_id in named_sources:
-                          if status_has_events(status_items, source_type, source_id):
-                              seen.add(source_id)
+                  try:
+                      metrics = fetch_raw_metrics()
+                  except Exception:
+                      fail("The SDK raw /system/metrics request failed.")
+                  for source_type, source_id in named_sources:
+                      if raw_metrics_has_events(metrics, pack_id, source_type, source_id):
+                          seen.add(source_id)
                   if len(seen) < 3:
                       time.sleep(2)
 
               missing = [source_id for _, source_id in named_sources if source_id not in seen]
               if missing:
+                  metric_nodes = [
+                      node for node in walk(metrics) if "dimensions" in node
+                  ]
+                  matching_nodes = [
+                      json.dumps(node, separators=(",", ":"), sort_keys=True)
+                      for node in metric_nodes
+                      if pack_id
+                      in json.dumps(node, separators=(",", ":"), sort_keys=True)
+                  ][:10]
+                  if matching_nodes:
+                      print("Metric nodes containing pack_id:", flush=True)
+                      for node in matching_nodes:
+                          print(node, flush=True)
+                  else:
+                      print(
+                          "Raw metrics top-level keys: "
+                          + json.dumps(
+                              list(metrics.keys()) if isinstance(metrics, dict) else [],
+                              separators=(",", ":"),
+                              sort_keys=True,
+                          ),
+                          flush=True,
+                      )
+                      print("First metric nodes with dimensions:", flush=True)
+                      for node in metric_nodes[:3]:
+                          print(
+                              json.dumps(node, separators=(",", ":"), sort_keys=True),
+                              flush=True,
+                          )
                   fail(
                       "No events were observed within 120 seconds for Sources: "
                       + ", ".join(missing)
-                      + f" (metrics path: {metrics_path})."
                   )
 
           print("edge-gate PASS")
