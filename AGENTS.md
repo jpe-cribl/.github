@@ -20,9 +20,11 @@ metrics and internal telemetry.
 
 - Keep generic pack scaffolding in `cc-stream-pack-template`; route changes to
   shared pack files through that template.
-- Let Release Please propose pack versions. Do not create version tags by hand.
-- Keep workflow logic out of inline scripts. Use script files or maintained
-  community actions for steps that need scripting.
+- The `package.json` version on `main` sets a pack's version;
+  `cribl-pack-tag.yml` creates the `v<version>` tag. A pack uses that flow or
+  Release Please, never both. Do not create version tags by hand.
+- In workflow steps, use native commands (`gh`, `git`, `jq`) and maintained
+  actions. Add a script file only when neither can do the job.
 
 ### Pack file ownership
 
