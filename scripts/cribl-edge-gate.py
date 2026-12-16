@@ -3,6 +3,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import time
 import uuid
 from pathlib import Path
@@ -31,43 +32,24 @@ def as_dict(value):
     return value if isinstance(value, dict) else {}
 
 
-def source_has_events(status_items, pack_id, source_type, source_id):
-    source_ids = {
-        f"{source_type}:{pack_id}.{source_id}",
-        f"{source_type}:{source_id}",
-        source_id,
-    }
-    for item in status_items:
-        source = as_dict(item)
-        if source.get("id") not in source_ids:
-            continue
-        status = source.get("status") or {}
-        metrics = status.get("metrics") or {}
-        if not isinstance(metrics, dict):
-            return False
-        for key in (
-            "in_events",
-            "inEvents",
-            "total.in_events",
-            "source.in_events",
-            "events",
-        ):
-            count = metrics.get(key)
-            if (
-                isinstance(count, (int, float))
-                and not isinstance(count, bool)
-                and count > 0
-            ):
-                return True
-        return any(
-            isinstance(key, str)
-            and key.endswith("in_events")
-            and isinstance(count, (int, float))
-            and not isinstance(count, bool)
-            and count > 0
-            for key, count in metrics.items()
-        )
-    return False
+def capture_one_event(client, source_type, source_id, seconds):
+    """Return the __inputId of the first event Live Data captures from the Source, or None."""
+    suffixes = (f":{source_id}", f".{source_id}")
+    filter_ = " || ".join(f"__inputId.endsWith({json.dumps(s)})" for s in suffixes)
+    filter_ = f"__inputId.startsWith({json.dumps(source_type + ':')}) && ({filter_})"
+    stream = client.system.captures.create(
+        duration=seconds,
+        filter_=filter_,
+        level=models.CaptureLevel.BEFORE_PRE_PROCESSING_PIPELINE,
+        max_events=1,
+        retries=None,
+        timeout_ms=(seconds + 30) * 1000,
+    )
+    for event in stream:
+        input_id = event.get("__inputId") if isinstance(event, dict) else None
+        if isinstance(input_id, str) and input_id.endswith(suffixes):
+            return input_id
+    return None
 
 
 def print_source_diagnostics(client, status_items, pack_id, named_sources):
@@ -232,121 +214,60 @@ with CriblControlPlane(
     seed_path = os.environ["FILE_SEED_PATH"]
     if not seed_path:
         fail("The caller must provide file_seed_path.")
-    seed_line = json.dumps(
-        {"edge_gate": str(uuid.uuid4()), "timestamp": time.time()},
-        separators=(",", ":"),
-    ) + "\n"
-    mkdir_result = subprocess.run(
-        ["sudo", "mkdir", "-p", str(Path(seed_path).parent)], check=False
-    )
-    if mkdir_result.returncode != 0:
-        fail("Could not create the parent directory of file_seed_path with sudo.")
-    seed_result = subprocess.run(
-        ["sudo", "tee", "-a", seed_path],
-        input=seed_line,
-        text=True,
-        stdout=subprocess.DEVNULL,
-        check=False,
-    )
-    if seed_result.returncode != 0:
-        fail("Could not append a seed event to file_seed_path with sudo.")
 
-    seen = set()
-    status_items = []
-    appeared = set()
-    restarted = False
-    event_started = time.monotonic()
-    event_deadline = event_started + 240
-    replacement_client_context = None
-    replacement_client_open = False
-    try:
-        while time.monotonic() < event_deadline and len(seen) < 3:
-            try:
-                status_items = response_items(
-                    client.packs.sources.statuses.list(
-                        pack=pack_id,
-                        metrics=True,
-                        type_=True,
-                        retries=None,
-                        timeout_ms=5000,
-                    )
-                )
-            except Exception:
-                print_source_diagnostics(
-                    client, status_items, pack_id, named_sources
-                )
-                fail("The SDK Source statuses request failed.")
-            for source_type, source_id in named_sources:
-                source_ids = {
-                    f"{source_type}:{pack_id}.{source_id}",
-                    f"{source_type}:{source_id}",
-                    source_id,
-                }
-                if any(
-                    as_dict(item).get("id") in source_ids
-                    for item in status_items
-                ):
-                    appeared.add(source_id)
-                if source_has_events(
-                    status_items, pack_id, source_type, source_id
-                ):
-                    seen.add(source_id)
+    seed_ok = []
 
-            if (
-                not restarted
-                and not appeared
-                and time.monotonic() - event_started >= 30
-            ):
-                restarted = True
-                print(
-                    "Pack Sources absent from status after 30s; restarting Cribl Edge once.",
-                    flush=True,
-                )
-                try:
-                    client.system.settings.restart(
-                        retries=None, timeout_ms=30000
-                    )
-                except Exception:
-                    pass
+    def append_seed_line():
+        seed_line = json.dumps(
+            {"edge_gate": str(uuid.uuid4()), "timestamp": time.time()},
+            separators=(",", ":"),
+        ) + "\n"
+        made_dir = subprocess.run(
+            ["sudo", "mkdir", "-p", str(Path(seed_path).parent)], check=False
+        )
+        wrote = subprocess.run(
+            ["sudo", "tee", "-a", seed_path],
+            input=seed_line,
+            text=True,
+            stdout=subprocess.DEVNULL,
+            check=False,
+        )
+        seed_ok.append(made_dir.returncode == 0 and wrote.returncode == 0)
 
-                remaining = max(0, event_deadline - time.monotonic())
-                token = login_token(timeout_seconds=min(120, remaining))
-                if not token:
-                    break
-                replacement_client_context = CriblControlPlane(
-                    api_url,
-                    security=models.Security(bearer_auth=token),
-                    timeout_ms=5000,
-                )
-                try:
-                    replacement_client = replacement_client_context.__enter__()
-                    replacement_client_open = True
-                except Exception:
-                    replacement_client_context = None
-                    break
-                client = replacement_client
-                remaining = max(0, event_deadline - time.monotonic())
-                if not wait_for_system_inputs(
-                    client, timeout_seconds=min(120, remaining)
-                ):
-                    break
-
-            if len(seen) < 3:
-                time.sleep(2)
-
-        missing = [
-            source_id
-            for _, source_id in named_sources
-            if source_id not in seen
-        ]
-        if missing:
-            print_source_diagnostics(client, status_items, pack_id, named_sources)
-            fail(
-                "No events were observed within 240 seconds for Sources: "
-                + ", ".join(missing)
+    # Live Data capture, one Source at a time; the Exec window covers a 60-second interval.
+    windows = {"apple_unified_logs": 60, "file": 60, "exec": 150}
+    missing = []
+    for source_type, source_id in named_sources:
+        # The File Source only sees lines appended while the capture runs.
+        seeder = threading.Timer(5, append_seed_line) if source_type == "file" else None
+        if seeder:
+            seeder.start()
+        try:
+            input_id = capture_one_event(
+                client, source_type, source_id, windows[source_type]
             )
-    finally:
-        if replacement_client_open:
-            replacement_client_context.__exit__(*sys.exc_info())
+        except Exception as error:
+            print(f"Live Data capture for {source_id} failed: {type(error).__name__}: {error}", flush=True)
+            input_id = None
+        if seeder:
+            seeder.join()
+            if seed_ok != [True]:
+                fail("Could not append a seed event to file_seed_path with sudo.")
+        if input_id:
+            print(f"Live Data event from {input_id}", flush=True)
+        else:
+            missing.append(source_id)
+
+    if missing:
+        try:
+            status_items = response_items(
+                client.packs.sources.statuses.list(
+                    pack=pack_id, metrics=True, type_=True, retries=None, timeout_ms=5000
+                )
+            )
+        except Exception:
+            status_items = []
+        print_source_diagnostics(client, status_items, pack_id, named_sources)
+        fail("Live Data captured no events for Sources: " + ", ".join(missing))
 
 print("edge-gate PASS")
