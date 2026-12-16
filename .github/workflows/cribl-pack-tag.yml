@@ -18,6 +18,7 @@ jobs:
       contents: read
     outputs:
       version: ${{ steps.version.outputs.version }}
+      raised: ${{ steps.raised.outputs.raised }}
     steps:
       - name: Checkout main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -33,9 +34,35 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: '[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(RC|TC)[0-9]+)?$ ]]'
 
+      - name: Check that the push raised the version
+        id: raised
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [[ -z "$BEFORE_SHA" || "$BEFORE_SHA" =~ ^0+$ ]]; then
+            echo "No previous commit; nothing to release."
+            exit 0
+          fi
+          set -o pipefail
+          BEFORE=$(gh api "repos/${GITHUB_REPOSITORY}/contents/package.json?ref=${BEFORE_SHA}" --jq .content | base64 -d | jq -er .version)
+          test -n "$BEFORE"
+          if [[ "$VERSION" == "$BEFORE" ]]; then
+            echo "Version ${VERSION} was not raised; nothing to release."
+            exit 0
+          fi
+          # A tilde sorts before what follows it, so 1.0.0-RC1 ranks below 1.0.0.
+          if [[ "$(printf '%s\n' "${BEFORE//-/\~}" "${VERSION//-/\~}" | sort -V | tail -n 1)" != "${VERSION//-/\~}" ]]; then
+            echo "::error::Version ${VERSION} is not greater than ${BEFORE}."
+            exit 1
+          fi
+          echo "raised=true" >> "$GITHUB_OUTPUT"
+
   tag:
     name: Ensure the package version tag exists
     needs: version
+    if: needs.version.outputs.raised == 'true'
     runs-on: ubuntu-latest
     # One group per version: runs for the same version take turns, and distinct versions never displace each other.
     concurrency:
