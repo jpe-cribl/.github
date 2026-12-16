@@ -44,14 +44,26 @@ jobs:
     steps:
       - name: Checkout caller pack
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Download Cribl version manifest
+        run: curl -fsSL --retry 3 https://cdn.cribl.io/dl/cribl_version_urls.json -o "$RUNNER_TEMP/versions.json"
+
+      - name: Select macOS package
+        id: package
+        run: >-
+          jq -er --arg v "$CRIBL_VERSION"
+          '.[] | select(.version == $v) | .macos_edge_pkg | select(startswith("https://")) | "url=\(.)"'
+          "$RUNNER_TEMP/versions.json" >> "$GITHUB_OUTPUT"
+
+      - name: Download Cribl Edge
+        env:
+          PACKAGE_URL: ${{ steps.package.outputs.url }}
+        run: curl -fsSL --retry 3 "$PACKAGE_URL" -o "$RUNNER_TEMP/cribl-edge.pkg"
 
       - name: Install Cribl Edge
-        run: |
-          pkg_url=$(curl --fail --silent --show-error --retry 3 https://cdn.cribl.io/dl/cribl_version_urls.json \
-            | jq -er --arg v "${CRIBL_VERSION}" '.[] | select(.version == $v) | .macos_edge_pkg')
-          pkg_path="${RUNNER_TEMP}/cribl-edge-${CRIBL_VERSION}.pkg"
-          curl --fail --location --silent --show-error --retry 3 "${pkg_url}" --output "${pkg_path}"
-          sudo installer -pkg "${pkg_path}" -target /
+        run: sudo installer -pkg "$RUNNER_TEMP/cribl-edge.pkg" -target /
 
       - name: Checkout shared scripts
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -59,7 +71,9 @@ jobs:
           repository: jpe-cribl/.github
           ref: ${{ job.workflow_sha }}
           path: .gh-shared
-          sparse-checkout: scripts
+          sparse-checkout: |
+            scripts
+            tests/edge
           persist-credentials: false
 
       - name: Build caller pack
@@ -68,8 +82,16 @@ jobs:
           TAG_NAME: edge-gate-${{ github.run_id }}-${{ github.run_attempt }}
         run: bash .gh-shared/scripts/build-crbl.sh
 
+      - name: Create gate environment
+        run: python3 -m venv "$RUNNER_TEMP/cribl-edge-gate-venv"
+
+      - name: Install gate dependencies
+        run: >-
+          "$RUNNER_TEMP/cribl-edge-gate-venv/bin/python" -m pip install --disable-pip-version-check
+          'cribl-control-plane==0.15.0' 'PyYAML==6.0.3'
+
+      - name: Test gate assertions
+        run: '"$RUNNER_TEMP/cribl-edge-gate-venv/bin/python" -m unittest discover -s .gh-shared/tests/edge'
+
       - name: Install pack and verify Source events
-        run: |
-          python3 -m venv "${RUNNER_TEMP}/cribl-edge-gate-venv"
-          "${RUNNER_TEMP}/cribl-edge-gate-venv/bin/python" -m pip install --disable-pip-version-check 'cribl-control-plane==0.15.0'
-          "${RUNNER_TEMP}/cribl-edge-gate-venv/bin/python" .gh-shared/scripts/cribl-edge-gate.py
+        run: '"$RUNNER_TEMP/cribl-edge-gate-venv/bin/python" .gh-shared/scripts/cribl-edge-gate.py'

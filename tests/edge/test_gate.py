@@ -1,0 +1,38 @@
+"""Offline checks for the reusable Edge gate."""
+
+import io
+import runpy
+import unittest
+from contextlib import redirect_stderr
+from pathlib import Path
+from unittest.mock import Mock
+
+gate = runpy.run_path(str(Path(__file__).resolve().parents[2] / "scripts/cribl-edge-gate.py"))
+
+
+class GateTests(unittest.TestCase):
+    def test_capture_requires_exact_pack_and_source(self):
+        client = Mock()
+        capture = client.system.captures.create
+        for other in ("file:other.logs", "file:logs", "exec:pack.logs", "file:pack.other"):
+            with self.subTest(other=other):
+                capture.return_value = [{"__inputId": other}]
+                self.assertIsNone(gate["capture_one_event"](client, "pack", "file", "logs", 60))
+        capture.return_value = [{"__inputId": "file:pack.logs"}]
+        self.assertEqual(gate["capture_one_event"](client, "pack", "file", "logs", 60), "file:pack.logs")
+        self.assertEqual(capture.call_args.kwargs["filter_"], '__inputId === "file:pack.logs"')
+
+    def test_complete_disabled_inventory(self):
+        expected = {"a": {"type": "file", "disabled": True}, "b": {"type": "exec", "disabled": True}}
+        a = dict(expected["a"], id="a")
+        b = dict(expected["b"], id="b")
+        self.assertEqual(gate["check_inventory"](expected, [b, a]), {"a": a, "b": b})
+        for installed in (
+            [a], [a, b, b], [a, b, dict(b, id="extra")],
+            [a, dict(b, disabled=False)], [a, dict(b, type="file")],
+        ):
+            with self.subTest(installed=installed), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                gate["check_inventory"](expected, installed)
+        expected["a"]["disabled"] = False
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            gate["check_inventory"](expected, [a, b])
