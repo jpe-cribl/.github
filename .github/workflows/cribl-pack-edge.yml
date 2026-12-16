@@ -93,5 +93,11 @@ jobs:
       - name: Test gate assertions
         run: '"$RUNNER_TEMP/cribl-edge-gate-venv/bin/python" -m unittest discover -s .gh-shared/tests/edge'
 
+      - name: Create the File Source directory
+        run: sudo mkdir -p "$(dirname -- "$FILE_SEED_PATH")"
+
+      - name: Prepare the File Source test file
+        run: sudo touch "$FILE_SEED_PATH"
+
       - name: Install pack and verify Source events
         run: '"$RUNNER_TEMP/cribl-edge-gate-venv/bin/python" .gh-shared/scripts/cribl-edge-gate.py'

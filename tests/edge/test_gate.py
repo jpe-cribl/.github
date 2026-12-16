@@ -33,6 +33,23 @@ class GateTests(unittest.TestCase):
         self.assertEqual(gate["capture_one_event"](client, "pack", "file", "logs", 60), "file:pack.logs")
         self.assertEqual(capture.call_args.kwargs["filter_"], '__inputId === "file:pack.logs"')
 
+    def test_file_capture_requires_the_seed_marker(self):
+        client = Mock()
+        capture = client.system.captures.create
+        event = {"__inputId": "file:pack.logs"}
+        for fields in ({}, {"edge_gate": "old"}, {"_raw": "other entry"}, {"_raw": {}}):
+            with self.subTest(fields=fields):
+                capture.return_value = [{**event, **fields}]
+                self.assertIsNone(gate["capture_one_event"](client, "pack", "file", "logs", 60, "seed"))
+        for fields in ({"edge_gate": "seed"}, {"_raw": '{"edge_gate":"seed"}'}):
+            with self.subTest(fields=fields):
+                capture.return_value = [{**event, **fields}]
+                self.assertEqual(
+                    gate["capture_one_event"](client, "pack", "file", "logs", 60, "seed"),
+                    "file:pack.logs",
+                )
+        self.assertIn('edge_gate === "seed"', capture.call_args.kwargs["filter_"])
+
     def test_complete_disabled_inventory(self):
         expected = {"a": {"type": "file", "disabled": True}, "b": {"type": "exec", "disabled": True}}
         a = dict(expected["a"], id="a")
