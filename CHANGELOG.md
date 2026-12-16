@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.4](https://github.com/jpe-cribl/.github/compare/v0.3.3...v0.3.4) (2026-12-16)
+
+
+### Bug Fixes
+
+* leave Sources out of the pack installed for pipeline tests ([#76](https://github.com/jpe-cribl/.github/issues/76)) ([0bf829e](https://github.com/jpe-cribl/.github/commit/0bf829e14a737aea4dc228f3d7c031951713b801))
+
 ## [0.3.3](https://github.com/jpe-cribl/.github/compare/v0.3.2...v0.3.3) (2026-12-16)
 
 
