@@ -11,10 +11,12 @@ from uuid import uuid4
 
 import yaml
 from cribl_control_plane import CriblControlPlane, models
-
+from cribl_control_plane.errors import CriblControlPlaneError, NoResponseError
+from httpx import RequestError
 
 ADMIN_USER = "admin"
 SDK_OPTIONS = {"retries": None, "timeout_ms": 10000}
+SDK_ERRORS = (CriblControlPlaneError, NoResponseError, RequestError)
 
 
 def fail(message):
@@ -32,7 +34,10 @@ def check_inventory(expected, installed):
             fail(f"Unexpected or duplicate installed Source: {source_id}.")
         if source.get("type") != expected[source_id]["type"]:
             fail(f"Source {source_id} loaded with a different type.")
-        if source.get("disabled") is not True or expected[source_id].get("disabled") is not True:
+        if (
+            source.get("disabled") is not True
+            or expected[source_id].get("disabled") is not True
+        ):
             fail(f"Source {source_id} must be disabled in the pack and after install.")
         sources[source_id] = source
     if missing := expected.keys() - sources.keys():
@@ -45,7 +50,7 @@ def installed_sources(client, pack_id):
     while page is not None:
         for source in page.result.items or []:
             yield source.model_dump(mode="json", by_alias=True, exclude_unset=True)
-        page = page.next() if callable(getattr(page, "next", None)) else None
+        page = page.next()
 
 
 def capture_one_event(client, pack_id, source_type, source_id, seconds, marker=None):
@@ -66,7 +71,11 @@ def capture_one_event(client, pack_id, source_type, source_id, seconds, marker=N
         if not isinstance(event, dict) or event.get("__inputId") != expected_id:
             continue
         raw = event.get("_raw")
-        if not marker or event.get("edge_gate") == marker or (isinstance(raw, str) and marker in raw):
+        if (
+            not marker
+            or event.get("edge_gate") == marker
+            or (isinstance(raw, str) and marker in raw)
+        ):
             return expected_id
     return None
 
@@ -74,8 +83,12 @@ def capture_one_event(client, pack_id, source_type, source_id, seconds, marker=N
 def wait_for(operation, seconds, description):
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
-        if result := operation():
-            return result
+        try:
+            if result := operation():
+                return result
+        except SDK_ERRORS:
+            # Edge's API can be unavailable or loading the updated users file.
+            pass
         time.sleep(2)
     fail(f"{description} did not succeed within {seconds} seconds.")
 
@@ -83,11 +96,16 @@ def wait_for(operation, seconds, description):
 def set_random_admin_password():
     users_file = os.environ["CRIBL_USERS_FILE"]
     wait_for(
-        lambda: subprocess.run(["sudo", "test", "-s", users_file]).returncode == 0,
+        lambda: (
+            subprocess.run(["sudo", "test", "-s", users_file], check=False).returncode
+            == 0
+        ),
         120,
         "Waiting for Cribl Edge to create its users file",
     )
-    current = subprocess.run(["sudo", "cat", users_file], capture_output=True, text=True, check=True)
+    current = subprocess.run(
+        ["sudo", "cat", users_file], capture_output=True, text=True, check=True
+    )
     users = [json.loads(line) for line in current.stdout.splitlines() if line.strip()]
     password = secrets.token_urlsafe(30)
     admin = next((user for user in users if user.get("username") == ADMIN_USER), None)
@@ -109,16 +127,18 @@ def set_random_admin_password():
 def login_token(api_url):
     password = set_random_admin_password()
     with CriblControlPlane(api_url, timeout_ms=5000) as client:
-        def login():
-            try:
-                return client.auth.tokens.get(
-                    username=ADMIN_USER, password=password, retries=None, timeout_ms=5000
+        return wait_for(
+            lambda: (
+                client.auth.tokens.get(
+                    username=ADMIN_USER,
+                    password=password,
+                    retries=None,
+                    timeout_ms=5000,
                 ).result.token
-            except Exception:
-                # Edge can take up to 60 seconds to reload the updated users file.
-                return None
-
-        return wait_for(login, 150, "Cribl Edge login with the new password")
+            ),
+            150,
+            "Cribl Edge login with the new password",
+        )
 
 
 def append_file_seed(marker, result):
@@ -139,7 +159,11 @@ def append_file_seed(marker, result):
 def verify_captures(client, pack_id, selected):
     for source_type, source_id, source in selected:
         interval = source.get("interval")
-        seconds = int(interval) * 2 + 30 if isinstance(interval, (int, float)) and interval > 0 else 60
+        seconds = (
+            int(interval) * 2 + 30
+            if isinstance(interval, (int, float)) and interval > 0
+            else 60
+        )
         marker = str(uuid4()) if source_type == "file" else None
         seeded = []
         seeder = None
@@ -148,9 +172,13 @@ def verify_captures(client, pack_id, selected):
             seeder = threading.Timer(5, append_file_seed, args=(marker, seeded))
             seeder.start()
         try:
-            input_id = capture_one_event(client, pack_id, source_type, source_id, seconds, marker)
-        except Exception as error:
-            fail(f"Live Data capture for Source {source_id} failed: {type(error).__name__}.")
+            input_id = capture_one_event(
+                client, pack_id, source_type, source_id, seconds, marker
+            )
+        except SDK_ERRORS as error:
+            fail(
+                f"Live Data capture for Source {source_id} failed: {type(error).__name__}."
+            )
         finally:
             if seeder:
                 seeder.join()
@@ -172,24 +200,34 @@ def main():
     api_url = os.environ["CRIBL_API_URL"].rstrip("/")
     token = login_token(api_url)
 
-    with CriblControlPlane(api_url, security=models.Security(bearer_auth=token), timeout_ms=5000) as client:
-        def inputs_ready():
-            try:
-                return client.sources.list(retries=None, timeout_ms=5000)
-            except Exception:
-                return None
-
-        wait_for(inputs_ready, 120, "Cribl Edge system inputs list")
+    with CriblControlPlane(
+        api_url, security=models.Security(bearer_auth=token), timeout_ms=5000
+    ) as client:
+        wait_for(
+            lambda: client.sources.list(retries=None, timeout_ms=5000),
+            120,
+            "Cribl Edge system inputs list",
+        )
+        print(f"Installing pack {pack_id} and checking its Sources.", flush=True)
         upload = client.packs.upload(
-            filename=pack_path.name, request_body=pack_path.read_bytes(),
-            retries=None, timeout_ms=30000,
+            filename=pack_path.name,
+            request_body=pack_path.read_bytes(),
+            retries=None,
+            timeout_ms=30000,
         )
         client.packs.install(
-            request={"id": pack_id, "source": upload.source}, retries=None, timeout_ms=30000
+            request={"id": pack_id, "source": upload.source},
+            retries=None,
+            timeout_ms=30000,
         )
         sources = check_inventory(expected, installed_sources(client, pack_id))
+        print(f"Verified {len(sources)} disabled Sources.", flush=True)
         selected = []
-        for source_type, name in (("apple_unified_logs", "UL"), ("file", "FILE"), ("exec", "EXEC")):
+        for source_type, name in (
+            ("apple_unified_logs", "UL"),
+            ("file", "FILE"),
+            ("exec", "EXEC"),
+        ):
             source_id = os.environ[f"{name}_SOURCE"]
             source = sources.get(source_id)
             if source is None or source.get("type") != source_type:
@@ -199,15 +237,23 @@ def main():
         for _, source_id, source in selected:
             updated = {**source, "disabled": False}
             updated.pop("criblSourceProvenance", None)
-            client.packs.sources.update(pack=pack_id, id=source_id, input_=updated, **SDK_OPTIONS)
+            client.packs.sources.update(
+                pack=pack_id, id=source_id, input_=updated, **SDK_OPTIONS
+            )
         verify_captures(client, pack_id, selected)
 
     print("edge-gate PASS")
 
 
+def report_unhandled(error_type, _error, _traceback):
+    # SDK responses and subprocess arguments can carry credentials or event data.
+    print(
+        f"::error::Edge gate operation failed: {error_type.__name__}.",
+        file=sys.stderr,
+        flush=True,
+    )
+
+
 if __name__ == "__main__":
-    try:
-        main()
-    except Exception as error:
-        # SDK responses and subprocess arguments can carry credentials or event data.
-        fail(f"Edge gate operation failed: {type(error).__name__}.")
+    sys.excepthook = report_unhandled
+    main()
