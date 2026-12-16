@@ -37,6 +37,7 @@ const BUILD_SCRIPT = path.join(
   "build-crbl.sh",
 );
 const REPO_NAME = "tarball-parity-test";
+const HARNESS_OMISSION = "default/inputs.yml";
 const TAG_NAME = "v0.0.0-parity";
 const RELEASE_TARBALL = `/tmp/${REPO_NAME}-${TAG_NAME}.crbl`;
 const RELEASE_TARBALL_LATEST = `/tmp/${REPO_NAME}.crbl`;
@@ -73,17 +74,13 @@ afterAll(() => {
   }
 });
 
-function listTopLevelEntries(tarball: string): string[] {
-  // `tar -tzf` prints every entry; keep only the first path segment.
+function listTarballEntries(tarball: string): string[] {
   const out = execFileSync("tar", ["-tzf", tarball], { encoding: "utf8" });
-  const top = new Set<string>();
-  for (const line of out.split("\n")) {
-    const trimmed = line.trim();
-    if (trimmed.length === 0) continue;
-    const segment = trimmed.replace(/\/.*$/, "").replace(/\/$/, "");
-    if (segment.length > 0) top.add(segment);
-  }
-  return Array.from(top).sort();
+  return out
+    .split("\n")
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0)
+    .sort();
 }
 
 function parseIncludeFromShellScript(): string[] {
@@ -102,10 +99,13 @@ function parseIncludeFromShellScript(): string[] {
 }
 
 describe("tarball builder parity", () => {
-  it("release-path and test-path tarballs contain the same top-level entries", () => {
-    const releaseEntries = listTopLevelEntries(RELEASE_TARBALL);
-    const testEntries = listTopLevelEntries(testTarballPath);
-    expect(testEntries).toEqual(releaseEntries);
+  it("release-path and test-path tarballs differ only by default/inputs.yml", () => {
+    const releaseEntries = listTarballEntries(RELEASE_TARBALL);
+    const testEntries = listTarballEntries(testTarballPath);
+    expect(testEntries).not.toContain(HARNESS_OMISSION);
+    expect(testEntries).toEqual(
+      releaseEntries.filter((entry) => entry !== HARNESS_OMISSION),
+    );
   });
 
   it("shell INCLUDE=(...) is a subset of PACK_ROOT_ENTRIES", () => {

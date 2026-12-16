@@ -251,6 +251,8 @@ export class CriblClient {
         portable: true,
         // Normalize ownership so the tarball is deterministic.
         mtime: new Date(0),
+        // Route and pipeline tests need no Sources; Edge-only Sources do not install on Stream.
+        filter: (entryPath) => entryPath !== "default/inputs.yml",
       },
       entries,
     );
