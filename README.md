@@ -31,7 +31,6 @@ Organization profile
       uses: jpe-cribl/.github/.github/workflows/cribl-pack-test.yml@v0
       with:
         pack_type: edge
-        cribl_versions: '[{"version":"4.20.4","required":true}]'
 
     pack-tests:
       name: Pack tests
@@ -66,8 +65,11 @@ configuration after adopting the shared workflow. Keep fixtures in the caller
 repository.
 
 - `pack_type`: required; `edge` or `stream`.
-- `cribl_versions`: JSON version matrix; defaults to `latest` (required),
-  `4.17.1` (optional), and `4.16.1` (optional).
+- `cribl_versions`: optional JSON array of `{version, required}` objects. Leave
+  it empty to test the newest Cribl release (required) plus the newest patch of
+  each of the four previous minors (optional), read from Cribl's version
+  manifest on every run. Versions below the pack's `minLogStreamVersion` are
+  skipped, because Cribl refuses to install the pack on them.
 - `node_version`: defaults to `lts/*`.
 - `yq_version`: defaults to `4.44.5`.
 
