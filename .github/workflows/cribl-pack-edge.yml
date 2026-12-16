@@ -32,7 +32,7 @@ jobs:
   edge-gate:
     name: Build and verify pack on Cribl Edge
     runs-on: macos-latest
-    timeout-minutes: 10
+    timeout-minutes: 20 # pr-policy: timeout-exception installs Cribl Edge and waits for live Source events
     env:
       CRIBL_API_URL: http://127.0.0.1:9420/api/v1
       CRIBL_USERNAME: admin
@@ -287,6 +287,11 @@ jobs:
                   {"edge_gate": str(uuid.uuid4()), "timestamp": time.time()},
                   separators=(",", ":"),
               ) + "\n"
+              mkdir_result = subprocess.run(
+                  ["sudo", "mkdir", "-p", str(Path(seed_path).parent)], check=False
+              )
+              if mkdir_result.returncode != 0:
+                  fail("Could not create the parent directory of file_seed_path with sudo.")
               seed_result = subprocess.run(
                   ["sudo", "tee", "-a", seed_path],
                   input=seed_line,
