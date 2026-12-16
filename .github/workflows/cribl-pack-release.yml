@@ -123,5 +123,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          [ "$(gh release view --json tagName --jq .tagName 2>/dev/null)" = "$TAG_NAME" ] || { echo "$TAG_NAME is not the latest release; latest unchanged."; exit 0; }
+          case "$TAG_NAME" in *-RC*|*-TC*) echo "$TAG_NAME is a prerelease; latest unchanged."; exit 0 ;; esac
+          LATEST_RELEASE=$(gh release view --json tagName --jq .tagName)
+          [ "$LATEST_RELEASE" = "$TAG_NAME" ] || { echo "$TAG_NAME is not the latest release; latest unchanged."; exit 0; }
           git tag -f latest "$TAG_NAME" && git push -f origin refs/tags/latest
