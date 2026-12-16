@@ -10,49 +10,58 @@ permissions:
   contents: write
 
 jobs:
-  tag:
-    name: Ensure the package version tag exists
+  version:
+    name: Read the package version
     runs-on: ubuntu-latest
-    # Serializes check-and-push; a dropped queued run is covered by the next one, which reads the same package version.
-    concurrency:
-      group: cribl-pack-tag-${{ github.repository }}
-      cancel-in-progress: false
     timeout-minutes: 10
     permissions:
-      contents: write
+      contents: read
     outputs:
-      tag: ${{ steps.push_tag.outputs.tag || steps.existing_tag.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
     steps:
       - name: Checkout main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Read package version
         id: version
         run: echo "version=$(jq -r .version package.json)" >> "$GITHUB_OUTPUT"
 
       - name: Validate package version
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
         run: '[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(RC|TC)[0-9]+)?$ ]]'
+
+  tag:
+    name: Ensure the package version tag exists
+    needs: version
+    runs-on: ubuntu-latest
+    # One group per version: runs for the same version take turns, and distinct versions never displace each other.
+    concurrency:
+      group: cribl-pack-tag-${{ github.repository }}-${{ needs.version.outputs.version }}
+      cancel-in-progress: false
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.push_tag.outputs.tag || steps.existing_tag.outputs.tag }}
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Check for the version tag
         id: tag_check
         continue-on-error: true
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
         run: git ls-remote --exit-code --tags origin "refs/tags/v${VERSION}"
 
       - name: Create version tag
         if: steps.tag_check.outcome == 'failure'
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
         run: git tag "v${VERSION}"
 
       - name: Push version tag
         id: push_tag
         if: steps.tag_check.outcome == 'failure'
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
         run: git push origin "v${VERSION}" && echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
 
       - name: Check release status for existing tag
@@ -61,14 +70,11 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.version }}
         run: echo "draft=$(gh release view "v${VERSION}" --json isDraft --jq .isDraft)" >> "$GITHUB_OUTPUT"
 
       - name: Resume an unpublished existing tag
         id: existing_tag
         if: steps.tag_check.outcome == 'success' && (steps.release_status.outcome == 'failure' || steps.release_status.outputs.draft == 'true')
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
         run: echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
 
   release:
