@@ -1,0 +1,369 @@
+name: Cribl Pack Edge Gate (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      cribl_version:
+        description: Cribl Edge version. The configured installer URL supports 4.20.4.
+        type: string
+        required: false
+        default: '4.20.4'
+      ul_source:
+        description: ID of the Apple Unified Logs Source in the pack.
+        type: string
+        required: true
+      file_source:
+        description: ID of the File Source in the pack.
+        type: string
+        required: true
+      exec_source:
+        description: ID of the Exec Source in the pack.
+        type: string
+        required: true
+      file_seed_path:
+        description: File path consumed by the pack's File Source.
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  edge-gate:
+    name: Build and verify pack on Cribl Edge
+    runs-on: macos-latest
+    timeout-minutes: 10
+    env:
+      CRIBL_API_URL: http://127.0.0.1:9420/api/v1
+      CRIBL_USERNAME: admin
+      CRIBL_PASSWORD: admin
+      CRIBL_VERSION: ${{ inputs.cribl_version }}
+      UL_SOURCE: ${{ inputs.ul_source }}
+      FILE_SOURCE: ${{ inputs.file_source }}
+      EXEC_SOURCE: ${{ inputs.exec_source }}
+      FILE_SEED_PATH: ${{ inputs.file_seed_path }}
+    steps:
+      - name: Checkout caller pack
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install Cribl Edge
+        run: |
+          case "${CRIBL_VERSION}" in
+            4.20.4)
+              pkg_url='https://cdn.cribl.io/dl/4.20.4/cribl-edge-4.20.4-9651be2b-darwin-universal.pkg'
+              ;;
+            *)
+              echo '::error::Only Cribl Edge 4.20.4 has a verified installer URL.'
+              exit 1
+              ;;
+          esac
+          pkg_path="${RUNNER_TEMP}/cribl-edge-${CRIBL_VERSION}.pkg"
+          curl --fail --location --silent --show-error --retry 3 "${pkg_url}" --output "${pkg_path}"
+          sudo installer -pkg "${pkg_path}" -target /
+
+      - name: Checkout shared scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: jpe-cribl/.github
+          ref: v0
+          path: .gh-shared
+          sparse-checkout: scripts
+          persist-credentials: false
+
+      - name: Build caller pack
+        env:
+          REPO_NAME: ${{ github.event.repository.name }}
+          TAG_NAME: edge-gate-${{ github.run_id }}-${{ github.run_attempt }}
+        run: bash .gh-shared/scripts/build-crbl.sh
+
+      - name: Install pack and verify Source events
+        run: |
+          python3 -m venv "${RUNNER_TEMP}/cribl-edge-gate-venv"
+          "${RUNNER_TEMP}/cribl-edge-gate-venv/bin/python" -m pip install --disable-pip-version-check 'cribl-control-plane==0.15.0'
+          "${RUNNER_TEMP}/cribl-edge-gate-venv/bin/python" - <<'PY'
+          import json
+          import os
+          import subprocess
+          import sys
+          import time
+          import uuid
+          from pathlib import Path
+
+          from cribl_control_plane import CriblControlPlane, models
+
+
+          def fail(message):
+              print(f"::error::{message}", file=sys.stderr, flush=True)
+              raise SystemExit(1)
+
+
+          def response_items(response):
+              items = []
+              while response is not None:
+                  result = getattr(response, "result", None)
+                  items.extend(getattr(result, "items", None) or [])
+                  next_page = getattr(response, "next", None)
+                  response = next_page() if callable(next_page) else None
+              return items
+
+
+          def as_dict(value):
+              if hasattr(value, "model_dump"):
+                  return value.model_dump(mode="json", by_alias=True, exclude_unset=True)
+              return value if isinstance(value, dict) else {}
+
+
+          def walk(value):
+              if isinstance(value, dict):
+                  yield value
+                  for child in value.values():
+                      yield from walk(child)
+              elif isinstance(value, list):
+                  for child in value:
+                      yield from walk(child)
+
+
+          def number(value):
+              try:
+                  return float(value)
+              except (TypeError, ValueError):
+                  return 0.0
+
+
+          def total_in_events(value):
+              for node in walk(value):
+                  total = node.get("total")
+                  if isinstance(total, dict):
+                      count = total.get("in_events", total.get("inEvents"))
+                      if count is not None:
+                          return number(count)
+                  count = node.get("total.in_events")
+                  if count is not None:
+                      return number(count)
+              return 0.0
+
+
+          def status_has_events(statuses, source_type, source_id):
+              typed_id = f"{source_type}:{source_id}"
+              for status in statuses:
+                  data = as_dict(status)
+                  dimensions = data.get("dimensions") or {}
+                  if data.get("id") not in (typed_id, source_id) and dimensions.get("input") != typed_id:
+                      continue
+                  if total_in_events(data) > 0:
+                      return True
+              return False
+
+
+          def raw_metrics_has_events(payload, source_type, source_id):
+              typed_id = f"{source_type}:{source_id}"
+              for node in walk(payload):
+                  dimensions = node.get("dimensions") or {}
+                  if dimensions.get("input") != typed_id and node.get("input") != typed_id:
+                      continue
+                  if total_in_events(node) > 0:
+                      return True
+                  metric_name = node.get("name", node.get("metric", node.get("_metric")))
+                  if metric_name == "total.in_events" and number(node.get("value")) > 0:
+                      return True
+              return False
+
+
+          api_url = os.environ["CRIBL_API_URL"].rstrip("/")
+          group_api_url = f"{api_url}/m/default"
+          pack_path = Path(os.environ.get("OUT_LATEST", ""))
+          if not pack_path.is_file():
+              fail("The build step did not produce the caller's .crbl pack.")
+
+          try:
+              pack_id = json.loads(Path("package.json").read_text())["name"]
+          except (OSError, json.JSONDecodeError, KeyError, TypeError):
+              fail("The caller's package.json must contain the pack name.")
+          if not isinstance(pack_id, str) or not pack_id:
+              fail("The caller's package.json must contain a non-empty pack name.")
+
+          credentials = {
+              "username": os.environ["CRIBL_USERNAME"],
+              "password": os.environ["CRIBL_PASSWORD"],
+          }
+          token = None
+          login_deadline = time.monotonic() + 120
+          while time.monotonic() < login_deadline:
+              try:
+                  with CriblControlPlane(api_url, timeout_ms=5000) as auth_client:
+                      auth_response = auth_client.auth.tokens.get(
+                          **credentials, retries=None, timeout_ms=5000
+                      )
+                  token = auth_response.result.token
+                  if token:
+                      break
+              except Exception:
+                  time.sleep(2)
+          if not token:
+              fail("Cribl Edge login did not become ready within 120 seconds.")
+
+          with CriblControlPlane(
+              api_url,
+              security=models.Security(bearer_auth=token),
+              timeout_ms=5000,
+          ) as client:
+              inputs_deadline = time.monotonic() + 120
+              while True:
+                  try:
+                      client.sources.list(retries=None, timeout_ms=5000)
+                      print("Cribl Edge system inputs list is ready.")
+                      break
+                  except Exception:
+                      if time.monotonic() >= inputs_deadline:
+                          fail("Cribl Edge system inputs list did not succeed within 120 seconds.")
+                      time.sleep(2)
+
+              try:
+                  upload = client.packs.upload(
+                      filename=pack_path.name,
+                      request_body=pack_path.read_bytes(),
+                      retries=None,
+                      timeout_ms=30000,
+                  )
+                  client.packs.install(
+                      request={"id": pack_id, "source": upload.source},
+                      retries=None,
+                      timeout_ms=30000,
+                  )
+              except Exception:
+                  fail("The SDK could not upload or install the caller's pack.")
+
+              try:
+                  pack_sources = response_items(
+                      client.packs.sources.list(
+                          pack=pack_id, retries=None, timeout_ms=10000
+                      )
+                  )
+              except Exception:
+                  fail("The SDK could not list Sources in the installed pack.")
+              if not pack_sources:
+                  fail("The installed pack contains no Sources.")
+
+              source_configs = [as_dict(source) for source in pack_sources]
+              sources_by_id = {source.get("id"): source for source in source_configs}
+              for source in source_configs:
+                  source_id = source.get("id", "<missing id>")
+                  if source.get("disabled") is not True:
+                      fail(f"Source {source_id} did not load with disabled: true.")
+
+              named_sources = [
+                  ("apple_unified_logs", os.environ["UL_SOURCE"]),
+                  ("file", os.environ["FILE_SOURCE"]),
+                  ("exec", os.environ["EXEC_SOURCE"]),
+              ]
+              if len({source_id for _, source_id in named_sources}) != 3:
+                  fail("The caller must name three distinct Source IDs.")
+              for expected_type, source_id in named_sources:
+                  source = sources_by_id.get(source_id)
+                  if source is None:
+                      fail(f"Caller-named Source {source_id} was not found in the installed pack.")
+                  if source.get("type") != expected_type:
+                      fail(f"Caller-named Source {source_id} must have type {expected_type}.")
+
+              try:
+                  for _, source_id in named_sources:
+                      source = dict(sources_by_id[source_id])
+                      source.pop("criblSourceProvenance", None)
+                      source["disabled"] = False
+                      client.packs.sources.update(
+                          pack=pack_id,
+                          id=source_id,
+                          input_=source,
+                          retries=None,
+                          timeout_ms=10000,
+                      )
+              except Exception:
+                  fail("The SDK could not enable all three caller-named Sources.")
+
+              seed_path = os.environ["FILE_SEED_PATH"]
+              if not seed_path:
+                  fail("The caller must provide file_seed_path.")
+              seed_line = json.dumps(
+                  {"edge_gate": str(uuid.uuid4()), "timestamp": time.time()},
+                  separators=(",", ":"),
+              ) + "\n"
+              seed_result = subprocess.run(
+                  ["sudo", "tee", "-a", seed_path],
+                  input=seed_line,
+                  text=True,
+                  stdout=subprocess.DEVNULL,
+                  check=False,
+              )
+              if seed_result.returncode != 0:
+                  fail("Could not append a seed event to file_seed_path with sudo.")
+
+              statuses_available = True
+              try:
+                  client.sources.statuses.list(
+                      metrics=True,
+                      type_=True,
+                      server_url=group_api_url,
+                      retries=None,
+                      timeout_ms=5000,
+                  )
+                  metrics_path = "source statuses metrics for group id default"
+                  print(f"Event metrics path: SDK {metrics_path}.")
+              except Exception:
+                  statuses_available = False
+                  metrics_path = "/system/metrics via SDK raw request"
+                  print(
+                      "Event metrics path: SDK raw /system/metrics; "
+                      "source statuses for group id default are unavailable."
+                  )
+
+              def fetch_raw_metrics():
+                  request = client.sdk_configuration.client.build_request(
+                      "GET",
+                      f"{api_url}/system/metrics",
+                      headers={"Authorization": f"Bearer {token}"},
+                      timeout=5.0,
+                  )
+                  response = client.sdk_configuration.client.send(request)
+                  response.raise_for_status()
+                  return response.json()
+
+              seen = set()
+              event_deadline = time.monotonic() + 120
+              while time.monotonic() < event_deadline and len(seen) < 3:
+                  if not statuses_available:
+                      try:
+                          metrics = fetch_raw_metrics()
+                      except Exception:
+                          fail("The SDK raw /system/metrics request failed.")
+                      for source_type, source_id in named_sources:
+                          if raw_metrics_has_events(metrics, source_type, source_id):
+                              seen.add(source_id)
+                  else:
+                      try:
+                          status_items = response_items(
+                              client.sources.statuses.list(
+                                  metrics=True,
+                                  type_=True,
+                                  server_url=group_api_url,
+                                  retries=None,
+                                  timeout_ms=5000,
+                              )
+                          )
+                      except Exception:
+                          fail("The SDK source statuses metrics request failed.")
+                      for source_type, source_id in named_sources:
+                          if status_has_events(status_items, source_type, source_id):
+                              seen.add(source_id)
+                  if len(seen) < 3:
+                      time.sleep(2)
+
+              missing = [source_id for _, source_id in named_sources if source_id not in seen]
+              if missing:
+                  fail(
+                      "No events were observed within 120 seconds for Sources: "
+                      + ", ".join(missing)
+                      + f" (metrics path: {metrics_path})."
+                  )
+
+          print("edge-gate PASS")
+          PY

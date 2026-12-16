@@ -107,3 +107,23 @@ jobs:
   e2e:
     uses: jpe-cribl/.github/.github/workflows/cribl-pack-e2e.yml@v0
 ```
+
+### Edge runtime gate
+
+`cribl-pack-edge.yml` builds and installs the pack on Cribl Edge 4.20.4, checks
+that every packed Source starts disabled, then enables the three named Sources
+and verifies that each produces an event. The Source values are IDs from the
+pack. The installer URL configured for this workflow is pinned to `4.20.4`.
+
+Caller job:
+
+```yaml
+jobs:
+  edge-gate:
+    uses: jpe-cribl/.github/.github/workflows/cribl-pack-edge.yml@v0
+    with:
+      ul_source: apple-unified-logs
+      file_source: file-seed
+      exec_source: exec-heartbeat
+      file_seed_path: /tmp/cribl-edge-gate.log
+```
