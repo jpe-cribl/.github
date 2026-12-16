@@ -45,7 +45,9 @@ jobs:
             echo "No previous commit; nothing to release."
             exit 0
           fi
-          BEFORE=$(gh api "repos/${GITHUB_REPOSITORY}/contents/package.json?ref=${BEFORE_SHA}" --jq .content | base64 -d | jq -r .version)
+          set -o pipefail
+          BEFORE=$(gh api "repos/${GITHUB_REPOSITORY}/contents/package.json?ref=${BEFORE_SHA}" --jq .content | base64 -d | jq -er .version)
+          test -n "$BEFORE"
           if [[ "$VERSION" == "$BEFORE" ]]; then
             echo "Version ${VERSION} was not raised; nothing to release."
             exit 0
