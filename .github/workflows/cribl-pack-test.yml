@@ -57,7 +57,9 @@ jobs:
           repository: jpe-cribl/.github
           ref: ${{ job.workflow_sha }}
           path: .gh-shared
-          sparse-checkout: scripts
+          sparse-checkout: |
+            scripts
+            config
           persist-credentials: false
 
       - name: Install yq (pinned)
@@ -69,7 +71,7 @@ jobs:
         uses: frenck/action-yamllint@34b4bbcaeabedcfefad6adea8c5bbc42af0e2d47 # v1.5.0
         with:
           path: default/
-          config_file: .yamllint.yml
+          config: .gh-shared/config/yamllint.yml
 
       - name: Validate pack structure
         run: bash .gh-shared/scripts/validate-pack-structure.sh

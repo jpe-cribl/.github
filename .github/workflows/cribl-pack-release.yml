@@ -1,17 +1,14 @@
 name: Cribl Pack Release (reusable)
 
-# Reusable workflow consumed by every dryvist Cribl pack via:
+# Reusable workflow consumed by every jpe-cribl pack via:
 #
 #   uses: jpe-cribl/.github/.github/workflows/cribl-pack-release.yml@v0
 #
-# Builds the .crbl tarball and attaches it to the GitHub release named by `tag`.
-# The release must still be a draft: a published release is immutable and takes
-# no new assets. Callers therefore run this after release-please creates the
-# draft, and publish the release afterwards (see the caller shape in the pack's
-# release.yml).
+# Creates or reuses a draft release, builds and attaches the .crbl archive,
+# publishes the release, and moves the `latest` tag to the release tag.
 #
-# `tag` defaults to the triggering tag (github.ref_name), for a caller that runs
-# on a tag push.
+# `additional_files` is an optional space-separated list of files to include in
+# the archive. `tag` defaults to the triggering ref name.
 
 on:
   workflow_call:
@@ -21,27 +18,82 @@ on:
         type: string
         default: ''
       tag:
-        description: 'Tag of the draft release to attach the .crbl to. Defaults to github.ref_name.'
+        description: 'Tag of the release. Defaults to github.ref_name.'
         type: string
         default: ''
 
 permissions:
   contents: write
 
+concurrency:
+  group: cribl-pack-release-${{ github.repository }}-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
 jobs:
-  release:
-    name: Build .crbl and attach it to the release
+  draft:
+    name: Create or reuse the draft release
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 15 || 15 }} # pr-policy: timeout-exception Cribl service container startup and test matrix
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      published: ${{ steps.published.outputs.published }}
+    env:
+      TAG_NAME: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+          persist-credentials: false
+
+      - name: Read package version
+        id: version
+        run: echo "version=$(jq -r .version package.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Validate release tag
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: '[[ "$TAG_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(RC|TC)[0-9]+)?$ && "$TAG_NAME" == "v$VERSION" ]]'
+
+      - name: Create or reuse draft release
+        if: contains(env.TAG_NAME, '-RC') || contains(env.TAG_NAME, '-TC')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$TAG_NAME" --draft --generate-notes --verify-tag --prerelease || gh release view "$TAG_NAME" >/dev/null
+
+      - name: Create or reuse draft release
+        if: ${{ !contains(env.TAG_NAME, '-RC') && !contains(env.TAG_NAME, '-TC') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$TAG_NAME" --draft --generate-notes --verify-tag || gh release view "$TAG_NAME" >/dev/null
+
+      - name: Check whether the release is already published
+        id: published
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "published=$(gh release view "$TAG_NAME" --json isDraft --jq '.isDraft | not')" >> "$GITHUB_OUTPUT"
+
+  release:
+    name: Build, publish, and update latest
+    needs: draft
+    if: needs.draft.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
     env:
       ADDITIONAL_FILES: ${{ inputs.additional_files }}
       REPO_NAME: ${{ github.event.repository.name }}
       TAG_NAME: ${{ inputs.tag || github.ref_name }}
     steps:
-      - name: Checkout
+      - name: Checkout release tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
 
       - name: Checkout shared scripts
+        if: needs.draft.outputs.published != 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: jpe-cribl/.github
@@ -51,12 +103,42 @@ jobs:
           persist-credentials: false
 
       - name: Build .crbl tarball
+        if: needs.draft.outputs.published != 'true'
         run: bash .gh-shared/scripts/build-crbl.sh
 
       - name: Attach .crbl to release
+        if: needs.draft.outputs.published != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG_NAME" "$OUT_VERSIONED" "$OUT_LATEST" --clobber
+
+      - name: Publish release
+        if: needs.draft.outputs.published != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "$TAG_NAME" --draft=false
+
+  latest:
+    name: Point latest at the latest release
+    needs: release
+    if: ${{ !contains(inputs.tag || github.ref_name, '-RC') && !contains(inputs.tag || github.ref_name, '-TC') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    # One update at a time per repository; every run points `latest` at the highest published stable version, so run order cannot leave it on an older tag.
+    concurrency:
+      group: cribl-pack-latest-${{ github.repository }}
+      cancel-in-progress: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Move latest tag
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # --clobber keeps a re-run after a partial failure idempotent. It only
-          # replaces assets on a draft; a published release rejects the upload.
-          gh release upload "${TAG_NAME}" "${OUT_VERSIONED}" "${OUT_LATEST}" --clobber
+          LATEST_RELEASE=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1000 --json tagName --jq '.[].tagName' | sort -V | tail -n 1)
+          test -n "$LATEST_RELEASE"
+          git fetch origin "refs/tags/$LATEST_RELEASE:refs/tags/$LATEST_RELEASE"
+          git tag -f latest "$LATEST_RELEASE" && git push -f origin refs/tags/latest

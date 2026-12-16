@@ -1,5 +1,43 @@
 # Changelog
 
+## [0.3.4](https://github.com/jpe-cribl/.github/compare/v0.3.3...v0.3.4) (2026-12-16)
+
+
+### Bug Fixes
+
+* leave Sources out of the pack installed for pipeline tests ([#76](https://github.com/jpe-cribl/.github/issues/76)) ([0bf829e](https://github.com/jpe-cribl/.github/commit/0bf829e14a737aea4dc228f3d7c031951713b801))
+
+## [0.3.3](https://github.com/jpe-cribl/.github/compare/v0.3.2...v0.3.3) (2026-12-16)
+
+
+### Bug Fixes
+
+* pass the shared yamllint config through the action config input ([#74](https://github.com/jpe-cribl/.github/issues/74)) ([cbd138d](https://github.com/jpe-cribl/.github/commit/cbd138db7b5aef9da5a1e979ddebe8b9e9bb524a))
+* pass the shared yamllint config through the action's config input ([cbd138d](https://github.com/jpe-cribl/.github/commit/cbd138db7b5aef9da5a1e979ddebe8b9e9bb524a))
+
+## [0.3.2](https://github.com/jpe-cribl/.github/compare/v0.3.1...v0.3.2) (2026-12-16)
+
+
+### Bug Fixes
+
+* lint pack YAML with the shared yamllint config ([#72](https://github.com/jpe-cribl/.github/issues/72)) ([bab9c9c](https://github.com/jpe-cribl/.github/commit/bab9c9c50d68506c909c5a866c27e7f872b71abd))
+
+## [0.3.1](https://github.com/jpe-cribl/.github/compare/v0.3.0...v0.3.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* release only when a push raises the package version ([#70](https://github.com/jpe-cribl/.github/issues/70)) ([6fa2d72](https://github.com/jpe-cribl/.github/commit/6fa2d72313eb15f003e5c7b5094630c301e2734a))
+
+## [0.3.0](https://github.com/jpe-cribl/.github/compare/v0.2.0...v0.3.0) (2026-12-16)
+
+
+### Features
+
+* centralize Cribl pack release workflows ([#66](https://github.com/jpe-cribl/.github/issues/66)) ([b3f6c4a](https://github.com/jpe-cribl/.github/commit/b3f6c4af8c991a5d1a2e831e2fa1c3d8b31a1c07))
+* share Cribl pack test harness ([114cef1](https://github.com/jpe-cribl/.github/commit/114cef1cbebdcf6cf41955d54d0f65fd56ed8b0e))
+* share the Cribl pack test harness ([#67](https://github.com/jpe-cribl/.github/issues/67)) ([114cef1](https://github.com/jpe-cribl/.github/commit/114cef1cbebdcf6cf41955d54d0f65fd56ed8b0e))
+
 ## [0.2.0](https://github.com/jpe-cribl/.github/compare/v0.1.1...v0.2.0) (2026-12-16)
 
 
