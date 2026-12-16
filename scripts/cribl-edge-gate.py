@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import json
 import os
+import secrets
 import subprocess
 import sys
 import threading
@@ -104,9 +105,54 @@ except (OSError, json.JSONDecodeError, KeyError, TypeError):
 if not isinstance(pack_id, str) or not pack_id:
     fail("The caller's package.json must contain a non-empty pack name.")
 
+USERS_FILE = os.environ["CRIBL_USERS_FILE"]
+ADMIN_USER = "admin"  # Cribl's built-in account name; its password is replaced below.
+
+
+def replace_admin_password(lines, password):
+    """Swap the admin user's stored hash for a plaintext password, which Cribl hashes on reload."""
+    users = [json.loads(line) for line in lines if line.strip()]
+    admins = [user for user in users if user.get("username") == ADMIN_USER]
+    if not admins:
+        fail(f"{USERS_FILE} has no {ADMIN_USER} user.")
+    for user in admins:
+        user.pop("passwd", None)
+        user["password"] = password
+    return "".join(json.dumps(user, separators=(",", ":")) + "\n" for user in users)
+
+
+def set_random_admin_password(timeout_seconds=120):
+    password = secrets.token_urlsafe(30)
+    print(f"::add-mask::{password}", flush=True)
+    deadline = time.monotonic() + timeout_seconds
+    while subprocess.run(["sudo", "test", "-s", USERS_FILE], check=False).returncode != 0:
+        if time.monotonic() >= deadline:
+            fail(f"Cribl Edge did not create {USERS_FILE} within {timeout_seconds} seconds.")
+        time.sleep(2)
+    current = subprocess.run(
+        ["sudo", "cat", USERS_FILE], capture_output=True, text=True, check=False
+    )
+    if current.returncode != 0:
+        fail(f"Could not read {USERS_FILE} with sudo.")
+    try:
+        updated = replace_admin_password(current.stdout.splitlines(), password)
+    except json.JSONDecodeError:
+        fail(f"{USERS_FILE} is not one JSON object per line.")
+    # tee rewrites the file in place, so its owner and mode stay as Cribl set them.
+    if subprocess.run(
+        ["sudo", "tee", USERS_FILE],
+        input=updated,
+        text=True,
+        stdout=subprocess.DEVNULL,
+        check=False,
+    ).returncode != 0:
+        fail(f"Could not write {USERS_FILE} with sudo.")
+    return password
+
+
 credentials = {
-    "username": os.environ["CRIBL_USERNAME"],
-    "password": os.environ["CRIBL_PASSWORD"],
+    "username": ADMIN_USER,
+    "password": set_random_admin_password(),
 }
 
 def login_token(timeout_seconds=120):
@@ -137,9 +183,10 @@ def wait_for_system_inputs(client, timeout_seconds=120):
                 return False
             time.sleep(2)
 
-token = login_token()
+# Cribl reloads users.json within 60 seconds; only the new password is ever tried.
+token = login_token(timeout_seconds=150)
 if not token:
-    fail("Cribl Edge login did not become ready within 120 seconds.")
+    fail("Cribl Edge login with the new password did not succeed within 150 seconds.")
 
 with CriblControlPlane(
     api_url,

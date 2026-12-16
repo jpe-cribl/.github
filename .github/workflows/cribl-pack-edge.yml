@@ -35,8 +35,7 @@ jobs:
     timeout-minutes: 20 # pr-policy: timeout-exception installs Cribl Edge and waits for live Source events
     env:
       CRIBL_API_URL: http://127.0.0.1:9420/api/v1
-      CRIBL_USERNAME: admin
-      CRIBL_PASSWORD: admin
+      CRIBL_USERS_FILE: /opt/cribl/local/cribl/auth/users.json
       CRIBL_VERSION: ${{ inputs.cribl_version }}
       UL_SOURCE: ${{ inputs.ul_source }}
       FILE_SOURCE: ${{ inputs.file_source }}
