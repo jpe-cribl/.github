@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.2](https://github.com/jpe-cribl/.github/compare/v0.3.1...v0.3.2) (2026-12-16)
+
+
+### Bug Fixes
+
+* lint pack YAML with the shared yamllint config ([#72](https://github.com/jpe-cribl/.github/issues/72)) ([bab9c9c](https://github.com/jpe-cribl/.github/commit/bab9c9c50d68506c909c5a866c27e7f872b71abd))
+
 ## [0.3.1](https://github.com/jpe-cribl/.github/compare/v0.3.0...v0.3.1) (2026-12-16)
 
 
