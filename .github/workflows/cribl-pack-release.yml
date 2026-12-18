@@ -5,7 +5,8 @@ name: Cribl Pack Release (reusable)
 #   uses: jpe-cribl/.github/.github/workflows/cribl-pack-release.yml@v0
 #
 # Creates or reuses a draft release, builds and attaches the .crbl archive,
-# publishes the release, and moves the `latest` tag to the release tag.
+# publishes the release, moves `latest` to the newest stable release, and moves
+# its `v<major>` tag to that release.
 #
 # `additional_files` is an optional space-separated list of files to include in
 # the archive. `tag` defaults to the triggering ref name.
@@ -141,4 +142,8 @@ jobs:
           LATEST_RELEASE=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1000 --json tagName --jq '.[].tagName' | sort -V | tail -n 1)
           test -n "$LATEST_RELEASE"
           git fetch origin "refs/tags/$LATEST_RELEASE:refs/tags/$LATEST_RELEASE"
+          [[ "$LATEST_RELEASE" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          MAJOR_TAG="${LATEST_RELEASE%%.*}"
+          [[ "$MAJOR_TAG" =~ ^v[0-9]+$ ]]
           git tag -f latest "$LATEST_RELEASE" && git push -f origin refs/tags/latest
+          git tag -f "$MAJOR_TAG" "$LATEST_RELEASE" && git push -f origin "refs/tags/$MAJOR_TAG"
