@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/jpe-cribl/.github/compare/v0.4.0...v0.5.0) (2026-12-19)
+
+
+### Features
+
+* move the floating major tag on pack release ([#83](https://github.com/jpe-cribl/.github/issues/83)) ([17fedb9](https://github.com/jpe-cribl/.github/commit/17fedb9d5f2cf12ab9cee68bcc8c025a27bfabed))
+
 ## [0.4.0](https://github.com/jpe-cribl/.github/compare/v0.3.4...v0.4.0) (2026-12-16)
 
 
