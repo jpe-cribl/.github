@@ -11,7 +11,7 @@
     "lint": "biome check .",
     "format": "biome format --write ."
   },
-  "packageManager": "pnpm@12.28.0",
+  "packageManager": "pnpm@12.29.0",
   "engines": {
     "node": "^22.12.0 || ^24.0.0 || >=26.0.0"
   },
