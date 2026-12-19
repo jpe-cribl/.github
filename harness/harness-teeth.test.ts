@@ -229,4 +229,13 @@ describe("detectPackTypeFromName (teeth)", () => {
       /Cannot detect pack_type/,
     );
   });
+
+  it("detects a two-segment org prefix", () => {
+    expect(detectPackTypeFromName("vct-visicore-edge-the-mac-pack-io")).toBe(
+      "edge",
+    );
+    expect(detectPackTypeFromName("vct-visicore-stream-edge-io")).toBe(
+      "stream",
+    );
+  });
 });
