@@ -81,8 +81,10 @@ missing. It runs `cribl-pack-release.yml` in the same
 workflow run after creating and pushing a new tag, or when an existing tag has
 no GitHub Release or only a draft. It skips tags with published releases. The
 shared release creates or reuses the GitHub Release, builds and attaches the
-`.crbl` archive, publishes the release, moves `latest` to the newest stable
-release, and moves its floating `v<major>` tag to that release.
+`.crbl` archive, and publishes it. It moves `latest` to the newest stable
+release across all majors. It derives the floating `v<major>` tag from the
+release tag being published, then moves that tag to the newest stable release
+for that major. Prerelease tags move neither tag.
 
 Child packs call the tag workflow from one thin caller:
 
@@ -104,8 +106,10 @@ jobs:
 ```
 
 `cribl-pack-release.yml` can also be called directly by existing tag release
-workflows. It completes the full draft, build, publish, and `latest` plus
-floating `v<major>` tag sequence.
+workflows. It completes the full draft, build, publish, and tag update sequence:
+`latest` points to the newest stable release across all majors, and the floating
+`v<major>` tag derived from the released tag points to the newest stable release
+for that major.
 
 - `additional_files`: optional space-separated paths; defaults to empty.
 - `tag`: release tag; defaults to the caller's `github.ref_name`.

@@ -6,7 +6,8 @@ name: Cribl Pack Release (reusable)
 #
 # Creates or reuses a draft release, builds and attaches the .crbl archive,
 # publishes the release, moves `latest` to the newest stable release, and moves
-# its `v<major>` tag to that release.
+# its floating `v<major>` tag to the newest stable release for the major in
+# the release tag.
 #
 # `additional_files` is an optional space-separated list of files to include in
 # the archive. `tag` defaults to the triggering ref name.
@@ -79,6 +80,8 @@ jobs:
     name: Build, publish, and update latest
     needs: draft
     if: needs.draft.result == 'success'
+    outputs:
+      shared_scripts_sha: ${{ steps.shared-scripts.outputs.sha }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -94,7 +97,6 @@ jobs:
           ref: ${{ inputs.tag || github.ref_name }}
 
       - name: Checkout shared scripts
-        if: needs.draft.outputs.published != 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: jpe-cribl/.github
@@ -102,6 +104,10 @@ jobs:
           path: .gh-shared
           sparse-checkout: scripts
           persist-credentials: false
+
+      - name: Capture shared scripts revision
+        id: shared-scripts
+        run: echo "sha=$(git -C .gh-shared rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Build .crbl tarball
         if: needs.draft.outputs.published != 'true'
@@ -120,14 +126,14 @@ jobs:
         run: gh release edit "$TAG_NAME" --draft=false
 
   latest:
-    name: Point latest at the latest release
+    name: Point latest and major tags at stable releases
     needs: release
     if: ${{ !contains(inputs.tag || github.ref_name, '-RC') && !contains(inputs.tag || github.ref_name, '-TC') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
-    # One update at a time per repository; every run points `latest` at the highest published stable version, so run order cannot leave it on an older tag.
+    # One update at a time per repository; keep `latest` on the highest published stable version regardless of run order.
     concurrency:
       group: cribl-pack-latest-${{ github.repository }}
       cancel-in-progress: false
@@ -135,15 +141,17 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Move latest tag
+      - name: Checkout shared scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: jpe-cribl/.github
+          ref: ${{ needs.release.outputs.shared_scripts_sha }}
+          path: .gh-shared
+          sparse-checkout: scripts
+          persist-credentials: false
+
+      - name: Move latest and floating major tags
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          LATEST_RELEASE=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1000 --json tagName --jq '.[].tagName' | sort -V | tail -n 1)
-          test -n "$LATEST_RELEASE"
-          git fetch origin "refs/tags/$LATEST_RELEASE:refs/tags/$LATEST_RELEASE"
-          [[ "$LATEST_RELEASE" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          MAJOR_TAG="${LATEST_RELEASE%%.*}"
-          [[ "$MAJOR_TAG" =~ ^v[0-9]+$ ]]
-          git tag -f latest "$LATEST_RELEASE" && git push -f origin refs/tags/latest
-          git tag -f "$MAJOR_TAG" "$LATEST_RELEASE" && git push -f origin "refs/tags/$MAJOR_TAG"
+          TAG_NAME: ${{ inputs.tag || github.ref_name }}
+        run: bash .gh-shared/scripts/move-release-tags.sh
