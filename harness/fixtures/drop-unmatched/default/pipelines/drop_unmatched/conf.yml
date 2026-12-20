@@ -1,0 +1,3 @@
+functions:
+  - id: drop
+    filter: "true"

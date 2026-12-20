@@ -1,11 +1,11 @@
 /**
  * Harness teeth — meta-tests that prove the assertion helpers used by
- * pipelines.test.ts actually catch the failure modes they claim to catch.
+ * pipeline and route tests actually catch the failure modes they claim to catch.
  *
  * Shared meta-tests for the assertion helpers in the common harness.
  *
- * These are pure unit tests over the assertion helpers — no Cribl required,
- * no fixtures consumed. They exist so that a future refactor that silently
+ * These are unit tests over the assertion helpers — no Cribl required.
+ * Route checks use local fixture packs. A future refactor that silently
  * breaks `assertPartialMatch` or `assertRequiredFields` (e.g. drops a guard,
  * narrows a check, swaps a `!==` for `==`) fails CI on every pack that
  * inherits this harness. Without these, "the tests pass" only tells us the
@@ -17,16 +17,58 @@
  * `test-helpers.ts` or `cribl-client.ts`, add a teeth test here.
  */
 
+import { readFileSync } from "node:fs";
+import * as path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { parse as yamlParse } from "yaml";
 import {
   CriblClient,
   type CriblEvent,
   detectPackTypeFromName,
   matchRoute,
+  type Route,
 } from "./cribl-client.js";
 import { bootstrapAccount } from "./global-setup.js";
 import { parseRouteFilter, parseSimpleFilter } from "./parse-filter.js";
-import { assertPartialMatch } from "./test-helpers.js";
+import {
+  assertDefaultRoutePipeline,
+  assertPartialMatch,
+} from "./test-helpers.js";
+
+describe("assertDefaultRoutePipeline (fixture packs)", () => {
+  function fixture(name: string) {
+    const pipelinesDir = fileURLToPath(
+      new URL(`./fixtures/${name}/default/pipelines/`, import.meta.url),
+    );
+    const { routes } = yamlParse(
+      readFileSync(path.join(pipelinesDir, "route.yml"), "utf-8"),
+    ) as { routes: Route[] };
+    return { route: routes[0] as Route, pipelinesDir };
+  }
+
+  it("accepts a default drop_unmatched route with its pipeline present", () => {
+    const { route, pipelinesDir } = fixture("drop-unmatched");
+    expect(() => assertDefaultRoutePipeline(route, pipelinesDir)).not.toThrow();
+  });
+
+  it("rejects a default route referencing a missing pipeline", () => {
+    const { route, pipelinesDir } = fixture("missing-default-pipeline");
+    expect(() => assertDefaultRoutePipeline(route, pipelinesDir)).toThrow(
+      /Route 'default' references pipeline 'drop_unmatched' but .*drop_unmatched\/conf\.yml does not exist/,
+    );
+  });
+
+  it.each(["passthru", "devnull"])(
+    "keeps the built-in %s pipeline exemption",
+    (pipeline) => {
+      const { route, pipelinesDir } = fixture("missing-default-pipeline");
+      expect(() =>
+        assertDefaultRoutePipeline({ ...route, pipeline }, pipelinesDir),
+      ).not.toThrow();
+    },
+  );
+});
 
 describe("test authentication", () => {
   it("requires explicit credentials", () => {
