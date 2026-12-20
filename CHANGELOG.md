@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.2](https://github.com/jpe-cribl/.github/compare/v0.5.1...v0.5.2) (2026-12-20)
+
+
+### Bug Fixes
+
+* **harness:** accept a drop_unmatched default route when the pipeline exists ([#88](https://github.com/jpe-cribl/.github/issues/88)) ([ad1e811](https://github.com/jpe-cribl/.github/commit/ad1e811fc05abb8e2bf356ed77bdc9e96465438b))
+
 ## [0.5.1](https://github.com/jpe-cribl/.github/compare/v0.5.0...v0.5.1) (2026-12-19)
 
 
