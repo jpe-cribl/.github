@@ -11,8 +11,27 @@
  * Cribl.
  */
 
+import { existsSync } from "node:fs";
+import * as path from "node:path";
 import { expect } from "vitest";
-import { CriblClient, type CriblEvent } from "./cribl-client.js";
+import { CriblClient, type CriblEvent, type Route } from "./cribl-client.js";
+
+export function assertDefaultRoutePipeline(
+  route: Route,
+  pipelinesDir: string,
+): void {
+  expect(
+    ["passthru", "devnull", "drop_unmatched"],
+    "Default route pipeline must be 'passthru', 'devnull', or 'drop_unmatched'",
+  ).toContain(route.pipeline);
+  if (route.pipeline === "drop_unmatched") {
+    const conf = path.join(pipelinesDir, route.pipeline, "conf.yml");
+    expect(
+      existsSync(conf),
+      `Route '${route.id}' references pipeline '${route.pipeline}' but ${conf} does not exist`,
+    ).toBe(true);
+  }
+}
 
 export function makeClient(): CriblClient {
   return new CriblClient({

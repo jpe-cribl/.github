@@ -20,7 +20,11 @@ import { describe, expect, it } from "vitest";
 import { parse as yamlParse } from "yaml";
 import { PACK_ROOT, type Route } from "./cribl-client.js";
 import { parseRouteFilter } from "./parse-filter.js";
-import { getInstalledPackId, makeClient } from "./test-helpers.js";
+import {
+  assertDefaultRoutePipeline,
+  getInstalledPackId,
+  makeClient,
+} from "./test-helpers.js";
 
 const ROUTE_YML = path.join(PACK_ROOT, "default", "pipelines", "route.yml");
 const PIPELINES_DIR = path.join(PACK_ROOT, "default", "pipelines");
@@ -94,7 +98,7 @@ describe("route structure", () => {
       ).toBe(0);
     });
 
-    it("default route is final and uses a passthru or devnull pipeline", () => {
+    it("default route is final and uses a passthru, devnull, or drop_unmatched pipeline", () => {
       const routes = loadRoutes().routes ?? [];
       const defaultRoutes = routes
         .map((route, index) => ({ route, index }))
@@ -113,10 +117,7 @@ describe("route structure", () => {
       expect(defaultRoute.index, "Default route must be the last route").toBe(
         routes.length - 1,
       );
-      expect(
-        ["passthru", "devnull"],
-        "Default route pipeline must be 'passthru' or 'devnull'",
-      ).toContain(defaultRoute.route.pipeline);
+      assertDefaultRoutePipeline(defaultRoute.route, PIPELINES_DIR);
       expect(
         defaultRoute.route.final,
         "Default route must set final: true",
@@ -173,7 +174,7 @@ describe("route flow (dynamic)", () => {
     if (parsed.kind === "catch-all") {
       it(`${routeId} is the final catch-all route`, () => {
         expect(index).toBe(allRoutes.length - 1);
-        expect(["passthru", "devnull"]).toContain(route.pipeline);
+        assertDefaultRoutePipeline(route, PIPELINES_DIR);
         expect(route.final).toBe(true);
       });
       continue;

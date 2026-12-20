@@ -1,0 +1,5 @@
+routes:
+  - id: default
+    filter: "true"
+    pipeline: drop_unmatched
+    final: true
