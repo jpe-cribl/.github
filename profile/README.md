@@ -24,10 +24,13 @@ description and topics, so it never goes stale. (It also never takes a day
 off.)
 
 <!-- org-index:start -->
+
 ## Repositories
 
 ### Other
 
+- [cc-edge-the-mac-pack-io](https://github.com/jpe-cribl/cc-edge-the-mac-pack-io): Cribl Edge Pack for macOS system health monitoring and anomaly detection —
+  the TA-nix equivalent for macOS via Cribl Edge
 - [cc-stream-dynatrace-io](https://github.com/jpe-cribl/cc-stream-dynatrace-io): Cribl Stream pack that collects from the Dynatrace APIs (topics: cribl,
   cribl-pack, cribl-stream, dynatrace)
 - [cribl-ubiquiti-syslog](https://github.com/jpe-cribl/cribl-ubiquiti-syslog): Fork of the Cribl Ubiquiti syslog pack with kernel firewall parsing, OCSF and
@@ -86,12 +89,10 @@ off.)
 - [.github](https://github.com/jpe-cribl/.github): Organization profile and community defaults for Cribl pack development. (topics: ci-cd,
   community-health-files, cribl, github-actions, organization-defaults)
 
-## Archived repositories (1)
+## Archived repositories (0)
 
-### Other (archived)
+*No archived repositories.*
 
-- [cc-edge-the-mac-pack-io](https://github.com/jpe-cribl/cc-edge-the-mac-pack-io): Cribl Edge Pack for macOS system health monitoring and anomaly detection —
-  the TA-nix equivalent for macOS via Cribl Edge
 <!-- org-index:end -->
 
 ## How to use it
