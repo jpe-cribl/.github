@@ -124,6 +124,26 @@ jobs:
       contents: write
 ```
 
+### Checksums and provenance
+
+`cribl-pack-attest.yml` is opt-in. It downloads a release's `.crbl` archives,
+attaches a `SHA256SUMS` file, and records a build provenance attestation for
+each archive. Add it after the release job; it needs three permissions:
+
+```yaml
+  attest:
+    needs: release
+    uses: jpe-cribl/.github/.github/workflows/cribl-pack-attest.yml@v0
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+```
+
+- `tag`: release tag; defaults to `v<package.json version>`.
+
+Verify an archive with `gh attestation verify <file>.crbl --repo <owner>/<repo>`.
+
 ### End-to-end
 
 `cribl-pack-e2e.yml` checks out the caller pack and runs `e2e/run.ts` with
