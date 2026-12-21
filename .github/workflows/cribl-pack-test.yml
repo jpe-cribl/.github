@@ -205,6 +205,8 @@ jobs:
           interval: 2000
 
       - name: Run Vitest suite
+        id: suite
+        continue-on-error: ${{ !matrix.cribl.required }}
         working-directory: .gh-shared/harness
         env:
           CRIBL_HOST: localhost
@@ -212,8 +214,9 @@ jobs:
           CRIBL_TEST_CONTAINER: ${{ job.services.cribl.id }}
         run: pnpm run test
 
-      - name: Report a pass below the pack minimum
+      - name: Report the result of an optional version
         if: ${{ !matrix.cribl.required }}
         env:
+          OUTCOME: ${{ steps.suite.outcome }}
           VERSION: ${{ matrix.cribl.version }}
-        run: echo "::notice title=Passes below minLogStreamVersion::The pipeline tests also pass on Cribl $VERSION."
+        run: echo "::notice title=Optional Cribl version::Pipeline tests on Cribl $VERSION ended in $OUTCOME. This version does not block."
