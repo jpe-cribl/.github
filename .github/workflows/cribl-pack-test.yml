@@ -16,7 +16,7 @@ on:
         type: string
         required: true
       cribl_versions:
-        description: "Empty = latest plus the newest patch of each of the previous 4 minors, from Cribl's version manifest"
+        description: "Empty = the newest patch of the 5 newest minors plus the pack's minLogStreamVersion, from Cribl's version manifest"
         type: string
         default: ''
       node_version:
@@ -121,9 +121,9 @@ jobs:
         run: bash .gh-shared/scripts/validate-pack-structure.sh
 
   test:
-    # One leg per entry in `cribl_versions`. Required legs block PR merges;
-    # optional legs run best-effort. `fail-fast: false` so every leg's result
-    # is visible regardless of sibling outcomes.
+    # One leg per selected version. Required legs block PR merges; optional legs
+    # (below the pack's minLogStreamVersion) run best-effort. `fail-fast: false`
+    # so every leg's result is visible regardless of sibling outcomes.
     name: Test pack pipelines (Cribl ${{ matrix.cribl.version }})
     runs-on: ubuntu-latest
     timeout-minutes: 25 # pr-policy: timeout-exception Cribl service container startup and test matrix
@@ -163,6 +163,15 @@ jobs:
             scripts
           persist-credentials: false
 
+      # Cribl refuses to install a pack below its minLogStreamVersion.
+      - name: Lower the pack minimum for an optional version
+        if: ${{ !matrix.cribl.required }}
+        env:
+          VERSION: ${{ matrix.cribl.version }}
+        run: |
+          jq --arg version "$VERSION" '.minLogStreamVersion = $version' package.json > "$RUNNER_TEMP/package.json"
+          cp "$RUNNER_TEMP/package.json" package.json
+
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
@@ -196,9 +205,18 @@ jobs:
           interval: 2000
 
       - name: Run Vitest suite
+        id: suite
+        continue-on-error: ${{ !matrix.cribl.required }}
         working-directory: .gh-shared/harness
         env:
           CRIBL_HOST: localhost
           CRIBL_PORT: '9000'
           CRIBL_TEST_CONTAINER: ${{ job.services.cribl.id }}
         run: pnpm run test
+
+      - name: Report the result of an optional version
+        if: ${{ !matrix.cribl.required }}
+        env:
+          OUTCOME: ${{ steps.suite.outcome }}
+          VERSION: ${{ matrix.cribl.version }}
+        run: echo "::notice title=Optional Cribl version::Pipeline tests on Cribl $VERSION ended in $OUTCOME. This version does not block."

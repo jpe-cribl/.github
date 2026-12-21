@@ -1,8 +1,8 @@
 # Input: Cribl's version manifest (https://cdn.cribl.io/dl/cribl_version_urls.json).
 # --arg override: the caller's cribl_versions input; used unchanged when not empty.
-# --slurpfile pack: the pack's package.json; versions below its minLogStreamVersion are skipped,
-# because Cribl refuses to install the pack on them.
-# Output: the newest stable release (required) plus the newest patch of each of the four previous minors.
+# --slurpfile pack: the pack's package.json, for its minLogStreamVersion.
+# Output: the newest patch of each of the five newest minors, plus the oldest release that
+# minLogStreamVersion allows. Every version at or above minLogStreamVersion is required.
 def stable_version:
   type == "string" and test("\\A(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)){2}\\z");
 
@@ -19,7 +19,9 @@ if $override != "" then
 else
   ($pack[0].minLogStreamVersion // "0.0.0" | split(".") | map(tonumber)) as $floor
   | map(.version | select(stable_version) | split(".") | map(tonumber))
-  | group_by(.[0:2]) | map(max) | sort | map(select(. >= $floor)) | .[-5:] | reverse
-  | to_entries | map({version: (.value | map(tostring) | join(".")), required: (.key == 0)})
-  | if length == 0 then error("no stable Cribl version at or above the pack minLogStreamVersion") else . end
+  | (map(select(. >= $floor)) | min
+     // error("no stable Cribl version at or above the pack minLogStreamVersion")) as $oldest
+  | (group_by(.[0:2]) | map(max) | sort | .[-5:]) + [$oldest]
+  | unique | reverse
+  | map({version: (map(tostring) | join(".")), required: (. >= $floor)})
 end
