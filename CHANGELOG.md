@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/jpe-cribl/.github/compare/v0.5.2...v0.6.0) (2026-12-21)
+
+
+### Features
+
+* add an opt-in workflow for release checksums and provenance ([#90](https://github.com/jpe-cribl/.github/issues/90)) ([04390c5](https://github.com/jpe-cribl/.github/commit/04390c5b2eb7f73a113c0e1d3d79599b77c9c761))
+
 ## [0.5.2](https://github.com/jpe-cribl/.github/compare/v0.5.1...v0.5.2) (2026-12-20)
 
 
