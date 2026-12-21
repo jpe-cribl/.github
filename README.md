@@ -72,7 +72,7 @@ repository.
   request only on a version at or above `minLogStreamVersion`. Set
   `minLogStreamVersion` to the oldest version that passes.
 - `node_version`: defaults to `lts/*`.
-- `yq_version`: defaults to `4.44.5`.
+- `yq_version`: optional; the workflow sets the default.
 
 ### Release
 
