@@ -38,52 +38,9 @@ permissions:
 jobs:
   versions:
     name: Select Cribl versions
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    permissions:
-      contents: read
-    outputs:
-      matrix: ${{ steps.override.outputs.matrix || steps.resolve.outputs.matrix }}
-    steps:
-      - name: Check out the pack manifest
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-          sparse-checkout: package.json
-          sparse-checkout-cone-mode: false
-
-      - name: Check out the shared version selector
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          repository: jpe-cribl/.github
-          ref: ${{ job.workflow_sha }}
-          path: .gh-shared
-          persist-credentials: false
-          sparse-checkout: scripts/select-cribl-versions.jq
-          sparse-checkout-cone-mode: false
-
-      - name: Use the caller's versions
-        id: override
-        if: inputs.cribl_versions != ''
-        shell: bash
-        env:
-          CRIBL_VERSIONS: ${{ inputs.cribl_versions }}
-        run: >-
-          jq -nec --arg override "$CRIBL_VERSIONS" --slurpfile pack package.json
-          -f .gh-shared/scripts/select-cribl-versions.jq
-          | sed 's/^/matrix=/' | tee -a "$GITHUB_OUTPUT"
-
-      - name: Resolve test matrix from Cribl's version manifest
-        id: resolve
-        if: inputs.cribl_versions == ''
-        shell: bash
-        env:
-          CRIBL_VERSIONS: ${{ inputs.cribl_versions }}
-        run: >-
-          curl -fsSL --retry 3 https://cdn.cribl.io/dl/cribl_version_urls.json
-          | jq -ec --arg override "$CRIBL_VERSIONS" --slurpfile pack package.json
-          -f .gh-shared/scripts/select-cribl-versions.jq
-          | sed 's/^/matrix=/' | tee -a "$GITHUB_OUTPUT"
+    uses: ./.github/workflows/cribl-versions.yml
+    with:
+      cribl_versions: ${{ inputs.cribl_versions }}
 
   validate:
     name: Validate pack structure
@@ -168,9 +125,7 @@ jobs:
         if: ${{ !matrix.cribl.required }}
         env:
           VERSION: ${{ matrix.cribl.version }}
-        run: |
-          jq --arg version "$VERSION" '.minLogStreamVersion = $version' package.json > "$RUNNER_TEMP/package.json"
-          cp "$RUNNER_TEMP/package.json" package.json
+        run: yq -i '.minLogStreamVersion = strenv(VERSION)' package.json
 
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
