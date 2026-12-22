@@ -65,27 +65,35 @@ configuration after adopting the shared workflow. Keep fixtures in the caller
 repository.
 
 - `pack_type`: required; `edge` or `stream`.
-- `cribl_versions`: optional JSON array of `{version, required}` objects. Leave
-  it empty to test the newest patch of each of the five newest Cribl minors,
-  plus the oldest release that the pack's `minLogStreamVersion` allows. Cribl's
-  version manifest supplies the list on every run. A failure blocks the pull
-  request only on a version at or above `minLogStreamVersion`. Set
-  `minLogStreamVersion` to the oldest version that passes.
+- `cribl_versions`: optional JSON array of `{version, required}` objects that
+  replaces the list from `cribl-versions.yml`.
 - `node_version`: defaults to `lts/*`.
 - `yq_version`: optional; the workflow sets the default.
 
+### Cribl versions
+
+`cribl-versions.yml` lists the versions to test, as a matrix. The pack test
+calls it, and any other test workflow can call it for the same list. The list
+holds the newest patch of each of the five newest Cribl minors, plus the oldest
+release that the pack's `minLogStreamVersion` allows. Cribl's version manifest
+supplies it on every run. Each entry has three fields:
+
+- `version`: the Cribl version.
+- `required`: true at or above `minLogStreamVersion`. A failure on any other
+  version does not block the pull request. Set `minLogStreamVersion` to the
+  oldest version that passes.
+- `macos_edge_pkg`: the URL of that version's macOS installer.
+
 ### Release
 
-`cribl-pack-tag.yml` acts only when a push to `main` raises the package version;
-it fails on a lower version. It creates and pushes the `v<version>` tag when
-missing. It runs `cribl-pack-release.yml` in the same
+`cribl-pack-tag.yml` acts only when a push to `main` adds `package.json` or
+raises its version; it fails on a lower version. It creates and pushes the
+`v<version>` tag when missing. It runs `cribl-pack-release.yml` in the same
 workflow run after creating and pushing a new tag, or when an existing tag has
 no GitHub Release or only a draft. It skips tags with published releases. The
 shared release creates or reuses the GitHub Release, builds and attaches the
-`.crbl` archive, and publishes it. It moves `latest` to the newest stable
-release across all majors. It derives the floating `v<major>` tag from the
-release tag being published, then moves that tag to the newest stable release
-for that major. Prerelease tags move neither tag.
+`.crbl` archive, publishes it, and points the `latest` tag at it. A prerelease
+does not move `latest`.
 
 Child packs call the tag workflow from one thin caller:
 
@@ -107,10 +115,7 @@ jobs:
 ```
 
 `cribl-pack-release.yml` can also be called directly by existing tag release
-workflows. It completes the full draft, build, publish, and tag update sequence:
-`latest` points to the newest stable release across all majors, and the floating
-`v<major>` tag derived from the released tag points to the newest stable release
-for that major.
+workflows. It completes the full draft, build, publish, and tag update sequence.
 
 - `additional_files`: optional space-separated paths; defaults to empty.
 - `tag`: release tag; defaults to the caller's `github.ref_name`.
@@ -125,25 +130,16 @@ jobs:
       contents: write
 ```
 
-### Checksums and provenance
+### Checksums and signed releases
 
-`cribl-pack-attest.yml` is opt-in. It downloads a release's `.crbl` archives,
-attaches a `SHA256SUMS` file, and records a build provenance attestation for
-each archive. Add it after the release job; it needs three permissions:
+Turn on release immutability in the pack repository's settings. GitHub then
+locks each new release and its tag, shows the SHA-256 of every file, and signs
+the release. No workflow is needed. Check a release and a downloaded file:
 
-```yaml
-  attest:
-    needs: release
-    uses: jpe-cribl/.github/.github/workflows/cribl-pack-attest.yml@v0
-    permissions:
-      contents: write
-      id-token: write
-      attestations: write
+```sh
+gh release verify <tag> --repo <owner>/<repo>
+gh release verify-asset <tag> <file>.crbl --repo <owner>/<repo>
 ```
-
-- `tag`: release tag; defaults to `v<package.json version>`.
-
-Verify an archive with `gh attestation verify <file>.crbl --repo <owner>/<repo>`.
 
 ### End-to-end
 
