@@ -5,9 +5,10 @@ selector="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/scripts/select-cri
 manifest='["4.15.9","4.16.0","4.16.2","4.17.1","4.18.0","4.18.2","4.19.2","4.20.4","4.21.0","4.21.2","4.22.0-rc1"]'
 
 select_versions() {
-  jq -c 'map({version: .})' <<<"$manifest" |
-    jq -c --arg override "" --slurpfile pack <(printf '{"minLogStreamVersion":"%s"}' "$1") -f "$selector" |
-    jq -r 'map(.version + (if .required then "!" else "" end)) | join(" ")'
+  jq -c 'map({version: ., macos_edge_pkg: "\(.).pkg"})' <<<"$manifest" |
+    jq -r --arg override "" --slurpfile pack <(printf '{"minLogStreamVersion":"%s"}' "$1") -f "$selector" |
+    jq -Rr 'ltrimstr("matrix=") | fromjson | map(select(.macos_edge_pkg == .version + ".pkg")
+      | .version + (if .required then "!" else "" end)) | join(" ")'
 }
 
 expect() {

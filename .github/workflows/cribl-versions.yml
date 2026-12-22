@@ -1,0 +1,67 @@
+name: Cribl Versions (reusable)
+
+# Lists the Cribl versions to test a pack on, for the matrix of a test job:
+#
+#   jobs:
+#     versions:
+#       uses: jpe-cribl/.github/.github/workflows/cribl-versions.yml@v0
+#     test:
+#       needs: versions
+#       strategy:
+#         fail-fast: false
+#         matrix:
+#           cribl: ${{ fromJSON(needs.versions.outputs.matrix) }}
+#       continue-on-error: ${{ !matrix.cribl.required }}
+
+on:
+  workflow_call:
+    inputs:
+      cribl_versions:
+        description: "Empty = the newest patch of the 5 newest minors plus the pack's minLogStreamVersion, from Cribl's version manifest"
+        type: string
+        default: ''
+    outputs:
+      matrix:
+        description: 'JSON array of {version, required, macos_edge_pkg}. macos_edge_pkg is the URL of the macOS installer; entries from cribl_versions have none.'
+        value: ${{ jobs.versions.outputs.matrix }}
+
+permissions:
+  contents: read
+
+jobs:
+  versions:
+    name: Select Cribl versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+    steps:
+      - name: Check out the pack manifest
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          sparse-checkout: package.json
+          sparse-checkout-cone-mode: false
+
+      - name: Check out the version selector
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: jpe-cribl/.github
+          ref: ${{ job.workflow_sha }}
+          path: .gh-shared
+          persist-credentials: false
+          sparse-checkout: scripts/select-cribl-versions.jq
+          sparse-checkout-cone-mode: false
+
+      - name: Download Cribl's version manifest
+        run: curl -fsSL --retry 3 --output versions.json https://cdn.cribl.io/dl/cribl_version_urls.json
+
+      - name: Select the versions
+        id: select
+        env:
+          CRIBL_VERSIONS: ${{ inputs.cribl_versions }}
+        run: >-
+          jq -er --arg override "$CRIBL_VERSIONS" --slurpfile pack package.json
+          -f .gh-shared/scripts/select-cribl-versions.jq versions.json >> "$GITHUB_OUTPUT"
