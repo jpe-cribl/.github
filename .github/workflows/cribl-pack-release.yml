@@ -5,8 +5,9 @@ name: Cribl Pack Release (reusable)
 #   uses: jpe-cribl/.github/.github/workflows/cribl-pack-release.yml@v0
 #
 # Creates or reuses a draft release, builds and attaches the .crbl archive,
-# publishes the release, and points the `latest` tag at it. The archive goes on
-# before publishing because a published immutable release accepts no new files.
+# publishes the release, and moves the `latest` tag to GitHub's latest release.
+# The archive goes on before publishing because a published immutable release
+# accepts no new files.
 #
 # `additional_files` is an optional space-separated list of files to include in
 # the archive. `tag` defaults to the triggering ref name.
@@ -76,7 +77,7 @@ jobs:
         run: echo "published=$(gh release view "$TAG_NAME" --json isDraft --jq '.isDraft | not')" >> "$GITHUB_OUTPUT"
 
   release:
-    name: Build, publish, and update latest
+    name: Build and publish
     needs: draft
     if: needs.draft.result == 'success'
     runs-on: ubuntu-latest
@@ -118,6 +119,25 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release edit "$TAG_NAME" --draft=false
 
-      - name: Point the latest tag at this release
-        if: ${{ !contains(env.TAG_NAME, '-RC') && !contains(env.TAG_NAME, '-TC') }}
-        run: git push --force origin HEAD:refs/tags/latest
+  latest:
+    name: Point latest at the newest release
+    needs: release
+    if: ${{ !contains(inputs.tag || github.ref_name, '-RC') && !contains(inputs.tag || github.ref_name, '-TC') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    # One update at a time per repository; `latest` follows GitHub's latest release regardless of run order.
+    concurrency:
+      group: cribl-pack-latest-${{ github.repository }}
+      cancel-in-progress: false
+    steps:
+      - name: Checkout with every tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Move the latest tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: git push --force origin "refs/tags/$(gh release view --json tagName --jq .tagName):refs/tags/latest"

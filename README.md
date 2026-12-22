@@ -92,8 +92,8 @@ raises its version; it fails on a lower version. It creates and pushes the
 workflow run after creating and pushing a new tag, or when an existing tag has
 no GitHub Release or only a draft. It skips tags with published releases. The
 shared release creates or reuses the GitHub Release, builds and attaches the
-`.crbl` archive, publishes it, and points the `latest` tag at it. A prerelease
-does not move `latest`.
+`.crbl` archive, and publishes it. The `latest` tag then moves to the release
+that GitHub marks as latest. A prerelease never moves it.
 
 Child packs call the tag workflow from one thin caller:
 
