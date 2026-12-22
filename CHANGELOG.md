@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.1](https://github.com/jpe-cribl/.github/compare/v0.7.0...v0.7.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **harness:** accept pack IDs with a two-segment org prefix ([#96](https://github.com/jpe-cribl/.github/issues/96)) ([2208269](https://github.com/jpe-cribl/.github/commit/22082691d8817344f40a71d3460af02ca7eaa692))
+
 ## [0.7.0](https://github.com/jpe-cribl/.github/compare/v0.6.0...v0.7.0) (2026-12-22)
 
 
