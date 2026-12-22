@@ -20,11 +20,12 @@ jobs:
       contents: read
     outputs:
       version: ${{ steps.version.outputs.version }}
-      raised: ${{ steps.raised.outcome == 'success' }}
+      raised: ${{ steps.raised.outcome == 'success' || steps.previous.outcome == 'failure' }}
     steps:
-      - name: Checkout main
+      - name: Checkout main and its history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Read and validate package version
@@ -33,15 +34,14 @@ jobs:
           jq -er '.version | select(test(env.VERSION_PATTERN))
           | "version=" + .' package.json >> "$GITHUB_OUTPUT"
 
+      # This fails when the previous commit has no package.json, which makes this the first release.
       - name: Read previous package
         id: previous
         if: github.event.before && github.event.before != '0000000000000000000000000000000000000000'
+        continue-on-error: true
         env:
-          GH_TOKEN: ${{ github.token }}
           BEFORE_SHA: ${{ github.event.before }}
-        run: >-
-          gh api -H 'Accept: application/vnd.github.raw+json'
-          "repos/${GITHUB_REPOSITORY}/contents/package.json?ref=${BEFORE_SHA}" > "$RUNNER_TEMP/before.json"
+        run: git show "$BEFORE_SHA:package.json" > "$RUNNER_TEMP/before.json"
 
       - name: Read and validate previous version
         id: before
@@ -113,7 +113,7 @@ jobs:
     name: Run the shared pack release
     needs: tag
     if: needs.tag.outputs.tag != ''
-    uses: jpe-cribl/.github/.github/workflows/cribl-pack-release.yml@v0
+    uses: ./.github/workflows/cribl-pack-release.yml
     with:
       tag: ${{ needs.tag.outputs.tag }}
     permissions:
