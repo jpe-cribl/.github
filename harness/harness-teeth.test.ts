@@ -266,6 +266,16 @@ describe("detectPackTypeFromName (teeth)", () => {
     expect(detectPackTypeFromName("visicore-stream-edge-io")).toBe("stream");
   });
 
+  it("accepts a two-segment org prefix", () => {
+    expect(detectPackTypeFromName("acme-labs-edge-stream-io")).toBe("edge");
+  });
+
+  it("rejects a three-segment org prefix", () => {
+    expect(() => detectPackTypeFromName("a-b-c-edge-foo")).toThrow(
+      /Cannot detect pack_type/,
+    );
+  });
+
   it("rejects a name without an Edge or Stream segment", () => {
     expect(() => detectPackTypeFromName("foo-io")).toThrow(
       /Cannot detect pack_type/,

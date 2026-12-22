@@ -529,18 +529,18 @@ export function detectPackType(): PackType {
 }
 
 /**
- * Infer pack type from a lowercase, hyphenated pack ID with a one-segment org
- * prefix: `<org>-edge-<name>` or `<org>-stream-<name>` (e.g. `cc` or
- * `visicore`).
+ * Infer pack type from a lowercase, hyphenated pack ID with an org prefix of
+ * one or two segments: `<org>-edge-<name>` or `<org>-stream-<name>` (e.g. `cc`
+ * or `acme-labs`). The first `edge` or `stream` after the prefix decides.
  */
 export function detectPackTypeFromName(name: string): PackType {
   const match = name.match(
-    /^[a-z0-9]+-(edge|stream)-[a-z0-9]+(?:-[a-z0-9]+)*$/,
+    /^[a-z0-9]+(?:-[a-z0-9]+)??-(edge|stream)-[a-z0-9]+(?:-[a-z0-9]+)*$/,
   );
   if (match?.[1] === "edge") return "edge";
   if (match?.[1] === "stream") return "stream";
   throw new Error(
-    `Cannot detect pack_type from package.json name '${name}'; expected '<org>-edge-<name>' or '<org>-stream-<name>', where <org> is one segment (e.g. 'cc' or 'visicore').`,
+    `Cannot detect pack_type from package.json name '${name}'; expected '<org>-edge-<name>' or '<org>-stream-<name>', where <org> is one or two segments (e.g. 'cc' or 'acme-labs').`,
   );
 }
 
