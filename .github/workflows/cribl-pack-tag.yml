@@ -20,7 +20,7 @@ jobs:
       contents: read
     outputs:
       version: ${{ steps.version.outputs.version }}
-      raised: ${{ steps.raised.outcome == 'success' || steps.previous.outcome == 'failure' }}
+      raised: ${{ steps.raised.outcome == 'success' || (steps.previous.outcome == 'success' && !steps.previous.outputs.file) }}
     steps:
       - name: Checkout main and its history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -34,18 +34,23 @@ jobs:
           jq -er '.version | select(test(env.VERSION_PATTERN))
           | "version=" + .' package.json >> "$GITHUB_OUTPUT"
 
-      # This fails when the previous commit has no package.json, which makes this the first release.
-      - name: Read previous package
+      # Finds nothing when the previous commit has no package.json, which makes this the first release.
+      - name: Look for the previous package
         id: previous
         if: github.event.before && github.event.before != '0000000000000000000000000000000000000000'
-        continue-on-error: true
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: git ls-tree --format='file=%(path)' "$BEFORE_SHA" package.json >> "$GITHUB_OUTPUT"
+
+      - name: Read previous package
+        if: steps.previous.outputs.file
         env:
           BEFORE_SHA: ${{ github.event.before }}
         run: git show "$BEFORE_SHA:package.json" > "$RUNNER_TEMP/before.json"
 
       - name: Read and validate previous version
         id: before
-        if: steps.previous.outcome == 'success'
+        if: steps.previous.outputs.file
         run: >-
           jq -er '.version | select(test(env.VERSION_PATTERN))
           | "version=" + .' "$RUNNER_TEMP/before.json" >> "$GITHUB_OUTPUT"
