@@ -22,7 +22,7 @@ on:
         default: ''
     outputs:
       matrix:
-        description: 'JSON array of {version, required, macos_edge_pkg}. macos_edge_pkg is the URL of the macOS installer.'
+        description: 'JSON array of {version, required, macos_edge_pkg}. macos_edge_pkg is the URL of the macOS installer; entries from cribl_versions have none.'
         value: ${{ jobs.versions.outputs.matrix }}
 
 permissions:
