@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.0](https://github.com/jpe-cribl/.github/compare/v0.6.0...v0.7.0) (2026-12-22)
+
+
+### Features
+
+* share the Cribl version list and publish into locked releases ([#95](https://github.com/jpe-cribl/.github/issues/95)) ([15fce8e](https://github.com/jpe-cribl/.github/commit/15fce8e30e499d4c47ebc34d8398c27242d25de5))
+* test every pack at its minimum Cribl version ([#93](https://github.com/jpe-cribl/.github/issues/93)) ([5e7fc3e](https://github.com/jpe-cribl/.github/commit/5e7fc3eb3e60b827cc8c05d5ee6179f257f9dd13))
+
 ## [0.6.0](https://github.com/jpe-cribl/.github/compare/v0.5.2...v0.6.0) (2026-12-21)
 
 
