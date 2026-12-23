@@ -27,15 +27,6 @@ off.)
 
 ## Repositories
 
-### Other
-
-- [cc-edge-the-mac-pack-io](https://github.com/jpe-cribl/cc-edge-the-mac-pack-io): Cribl Edge Pack for macOS system health monitoring and anomaly detection —
-  the TA-nix equivalent for macOS via Cribl Edge
-- [cc-stream-dynatrace-io](https://github.com/jpe-cribl/cc-stream-dynatrace-io): Cribl Stream pack that collects from the Dynatrace APIs (topics: cribl,
-  cribl-pack, cribl-stream, dynatrace)
-- [cribl-ubiquiti-syslog](https://github.com/jpe-cribl/cribl-ubiquiti-syslog): Fork of the Cribl Ubiquiti syslog pack with kernel firewall parsing, OCSF and
-  CIM output (topics: cribl, cribl-pack, cribl-stream, ocsf, ubiquiti)
-
 ### cribl
 
 - [cc-edge-ai-transcript-shared-io](https://github.com/jpe-cribl/cc-edge-ai-transcript-shared-io): Cribl Edge pack: processes AI CLI session logs, normalizes
@@ -48,8 +39,6 @@ off.)
   reports (topics: cribl, cribl-edge, cribl-pack, macos)
 - [cc-edge-macos-firewall-io](https://github.com/jpe-cribl/cc-edge-macos-firewall-io): Cribl Edge pack: macOS firewall logs (topics: cribl, cribl-edge,
   cribl-pack, macos)
-- [cc-edge-macos-power-thermal-io](https://github.com/jpe-cribl/cc-edge-macos-power-thermal-io): Cribl Edge pack: macOS power, wired memory and thermal
-  metrics (topics: cribl, cribl-edge, cribl-pack, macos)
 - [cc-edge-macos-process-telemetry-io](https://github.com/jpe-cribl/cc-edge-macos-process-telemetry-io): Cribl Edge pack: macOS process lifecycle and
   per-process telemetry (topics: cribl, cribl-edge, cribl-pack, macos)
 - [cc-edge-macos-unified-logs-io](https://github.com/jpe-cribl/cc-edge-macos-unified-logs-io): Cribl Edge pack: macOS unified log processing (topics: cribl,
@@ -66,6 +55,8 @@ off.)
   Edge. (topics: cribl, cribl-pack, cribl-stream, metrics, observability, typescript)
 - [cc-stream-cribl-internal-telemetry](https://github.com/jpe-cribl/cc-stream-cribl-internal-telemetry): Cribl Stream pack: ingests platform telemetry and
   operational metrics. (topics: cribl, cribl-pack, cribl-stream, observability, telemetry, typescript)
+- [cc-stream-dynatrace-io](https://github.com/jpe-cribl/cc-stream-dynatrace-io): Cribl Stream pack: collects metrics from the Dynatrace Metrics API v2.
+  (topics: cribl, cribl-pack, cribl-stream, dynatrace, metrics, observability)
 - [cc-stream-macos-fanout-io](https://github.com/jpe-cribl/cc-stream-macos-fanout-io): Cribl Stream pack: routes macOS telemetry to multiple event
   destinations. (topics: cribl, cribl-pack, cribl-stream, data-routing, macos, observability, typescript)
 - [cc-stream-openrouter-rest-io](https://github.com/jpe-cribl/cc-stream-openrouter-rest-io): Cribl Stream pack: queries the OpenRouter REST API and processes
@@ -81,17 +72,19 @@ off.)
   OCSF Network Activity and can produce CIM output. (topics: cribl, cribl-pack, cribl-stream, observability, ocsf, syslog, typescript, unifi)
 - [cc-stream-ubiquiti-firewall-splunk-io](https://github.com/jpe-cribl/cc-stream-ubiquiti-firewall-splunk-io): Cribl Stream pack: sends UniFi firewall denies
   to Splunk in full and converts accepted flows into 60-second metrics. (topics: cribl, cribl-pack, cribl-stream, metrics, splunk, syslog, typescript, unifi)
+- [cribl-ubiquiti-syslog](https://github.com/jpe-cribl/cribl-ubiquiti-syslog): Unmodified fork of the Cribl Ubiquiti syslog pack (install upstream releases)
+  (topics: cribl, cribl-pack, cribl-stream, ubiquiti)
 
 ### profile
 
-- [.agents](https://github.com/jpe-cribl/.agents): Agent skills and plugin metadata for Cribl pack development. (topics: agent-skills, ai-agents, claude-code,
-  cribl, developer-tools, marketplace)
 - [.github](https://github.com/jpe-cribl/.github): Organization profile and community defaults for Cribl pack development. (topics: ci-cd,
   community-health-files, cribl, github-actions, organization-defaults)
+- [agent-skills](https://github.com/jpe-cribl/agent-skills): Agent skills for building and reviewing Cribl apps and packs, for Claude Code and Codex. (topics:
+  agent-skills, ai-agents, claude-code, codex, cribl, cribl-packs)
 
 ## Archived repositories (0)
 
-*No archived repositories.*
+No archived repositories.
 
 <!-- org-index:end -->
 
