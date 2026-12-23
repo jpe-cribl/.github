@@ -10,7 +10,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import * as path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -87,11 +87,12 @@ const REQUIRED_FIELDS: Record<PackType, readonly string[]> = {
   stream: ["host", "source", "_time"],
 };
 
-// Cribl pack contents — only these top-level entries (mix of directories
-// and files) ship inside the .crbl. Whitelisting keeps the tarball stable
-// as repo-level dev tooling (flake.nix, biome.jsonc, etc.) accumulates.
-// node-tar's create() recurses into the directory entries automatically and
-// emits proper directory headers (Cribl rejects tarballs missing them).
+// Base Cribl pack contents — only these top-level entries (mix of directories
+// and files) ship inside the .crbl, alongside whatever ADDITIONAL_FILES names.
+// Whitelisting keeps the tarball stable as repo-level dev tooling (flake.nix,
+// biome.jsonc, etc.) accumulates. node-tar's create() recurses into the
+// directory entries automatically and emits proper directory headers (Cribl
+// rejects tarballs missing them).
 //
 // Exported so `tarball-parity.test.ts` can assert it stays in sync with the
 // `INCLUDE=(...)` line in the shared script from `jpe-cribl/.github`.
@@ -578,9 +579,24 @@ export function getPackId(): string {
 
 async function collectTarballEntries(packRoot: string): Promise<string[]> {
   const dirents = await readdir(packRoot, { withFileTypes: true });
+  const entries = new Set(
+    dirents
+      .filter((d) => PACK_ROOT_ENTRIES.has(d.name))
+      .map((d) => d.name)
+      .concat(additionalFiles(packRoot)),
+  );
   // Sort for determinism — readdir() ordering varies across filesystems.
-  return dirents
-    .filter((d) => PACK_ROOT_ENTRIES.has(d.name))
-    .map((d) => d.name)
-    .sort();
+  return [...entries].sort();
+}
+
+/**
+ * Additional top-level entries named by ADDITIONAL_FILES, split at white
+ * space and limited to the names that exist under packRoot — the same
+ * whitelist `scripts/build-crbl.sh` applies. A name may carry a folder
+ * (`default/pack.yml`); it then ships as one nested entry.
+ */
+function additionalFiles(packRoot: string): string[] {
+  return (process.env.ADDITIONAL_FILES ?? "")
+    .split(/\s+/)
+    .filter((name) => name.length > 0 && existsSync(path.join(packRoot, name)));
 }

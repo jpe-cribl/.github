@@ -20,6 +20,7 @@
 import { execFileSync } from "node:child_process";
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -38,6 +39,11 @@ const BUILD_SCRIPT = path.join(
 );
 const REPO_NAME = "tarball-parity-test";
 const HARNESS_OMISSION = "default/inputs.yml";
+// Names outside PACK_ROOT_ENTRIES, so only ADDITIONAL_FILES can add them. The
+// existing one carries a folder: a nested name must pack in both builds or be
+// skipped in neither.
+const EXISTING_ADDITIONAL = "tarball-parity/nested/additional.txt";
+const MISSING_ADDITIONAL = "tarball-parity/missing/additional.txt";
 const TAG_NAME = "v0.0.0-parity";
 const RELEASE_TARBALL = `/tmp/${REPO_NAME}-${TAG_NAME}.crbl`;
 const RELEASE_TARBALL_LATEST = `/tmp/${REPO_NAME}.crbl`;
@@ -103,6 +109,40 @@ describe("tarball builder parity", () => {
     const releaseEntries = listTarballEntries(RELEASE_TARBALL);
     const testEntries = listTarballEntries(testTarballPath);
     expect(testEntries).not.toContain(HARNESS_OMISSION);
+    expect(testEntries).toEqual(
+      releaseEntries.filter((entry) => entry !== HARNESS_OMISSION),
+    );
+  });
+
+  it("ADDITIONAL_FILES adds an existing entry and skips a missing one in both builds", async () => {
+    const additionalPath = path.join(PACK_ROOT, EXISTING_ADDITIONAL);
+    mkdirSync(path.dirname(additionalPath), { recursive: true });
+    writeFileSync(additionalPath, "additional pack file\n");
+    const requested = `${EXISTING_ADDITIONAL} ${MISSING_ADDITIONAL}`;
+    process.env.ADDITIONAL_FILES = requested;
+    let releaseEntries: string[];
+    let testEntries: string[];
+    try {
+      execFileSync(BUILD_SCRIPT, {
+        cwd: PACK_ROOT,
+        env: { ...process.env, REPO_NAME, TAG_NAME },
+        stdio: "pipe",
+      });
+      releaseEntries = listTarballEntries(RELEASE_TARBALL);
+
+      const additionalTarball = path.join(tmpDir, "test-path-additional.crbl");
+      writeFileSync(
+        additionalTarball,
+        await CriblClient.createPackTarball(PACK_ROOT),
+      );
+      testEntries = listTarballEntries(additionalTarball);
+    } finally {
+      delete process.env.ADDITIONAL_FILES;
+      rmSync(path.dirname(additionalPath), { recursive: true, force: true });
+    }
+
+    expect(testEntries).toContain(EXISTING_ADDITIONAL);
+    expect(testEntries).not.toContain(MISSING_ADDITIONAL);
     expect(testEntries).toEqual(
       releaseEntries.filter((entry) => entry !== HARNESS_OMISSION),
     );
