@@ -74,3 +74,10 @@ def test_nested_datatype_field_is_not_the_source_datatype():
     assert unsourced_route_datatypes(routes, INPUTS) == []
     only_nested = {"routes": [{"id": "nested", "filter": "event.datatype=='macos_a'"}]}
     assert unrouted_inputs(only_nested, INPUTS) == ["in_a", "in_b"]
+
+
+def test_datatype_from_a_pack_variable_matches_the_same_variable():
+    source = {"type": "file", "metadata": [{"name": "datatype", "value": "C.vars.dt"}]}
+    routes = {"routes": [{"id": "a", "filter": "datatype==C.vars.dt"}]}
+    assert unrouted_inputs(routes, {"inputs": {"in_a": source}}) == []
+    assert unsourced_route_datatypes(routes, {"inputs": {"in_a": _inp("a")}}) == ["a:C.vars.dt"]

@@ -14,11 +14,10 @@
  *   event matching that filter triggers the named pipeline and isn't dropped
  */
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
-import { parse as yamlParse } from "yaml";
-import { PACK_ROOT, type Route } from "./cribl-client.js";
+import { loadRouteConfig, PACK_ROOT } from "./cribl-client.js";
 import { parseRouteFilter } from "./parse-filter.js";
 import {
   assertDefaultRoutePipeline,
@@ -30,10 +29,6 @@ const ROUTE_YML = path.join(PACK_ROOT, "default", "pipelines", "route.yml");
 const PIPELINES_DIR = path.join(PACK_ROOT, "default", "pipelines");
 const ROUTE_YML_EXISTS = existsSync(ROUTE_YML);
 
-function loadRoutes(): { routes?: Route[] } {
-  return yamlParse(readFileSync(ROUTE_YML, "utf-8")) as { routes?: Route[] };
-}
-
 describe("route structure", () => {
   it("route.yml exists", () => {
     expect(ROUTE_YML_EXISTS).toBe(true);
@@ -44,13 +39,13 @@ describe("route structure", () => {
   // 'route.yml exists' assertion above). Skip them instead.
   describe.skipIf(!ROUTE_YML_EXISTS)("with route.yml present", () => {
     it("routes are declared", () => {
-      const config = loadRoutes();
+      const config = loadRouteConfig();
       expect(config.routes).toBeDefined();
       expect(config.routes?.length ?? 0).toBeGreaterThan(0);
     });
 
     it("routes have pipelines", () => {
-      const config = loadRoutes();
+      const config = loadRouteConfig();
       for (const route of config.routes ?? []) {
         expect(
           route.pipeline,
@@ -60,7 +55,7 @@ describe("route structure", () => {
     });
 
     it("pipeline files exist for each route", () => {
-      const config = loadRoutes();
+      const config = loadRouteConfig();
       const routes = config.routes ?? [];
       for (const [index, route] of routes.entries()) {
         if (
@@ -77,7 +72,7 @@ describe("route structure", () => {
     });
 
     it("non-default routes use __group output (pack convention)", () => {
-      const config = loadRoutes();
+      const config = loadRouteConfig();
       const bad = (config.routes ?? [])
         .filter((r) => r.id !== "default" && r.output !== "__group")
         .map((r) => r.id);
@@ -88,7 +83,7 @@ describe("route structure", () => {
     });
 
     it("non-default routes target group context (pack convention)", () => {
-      const config = loadRoutes();
+      const config = loadRouteConfig();
       const bad = (config.routes ?? [])
         .filter((r) => r.id !== "default" && r.targetContext !== "group")
         .map((r) => r.id);
@@ -99,7 +94,7 @@ describe("route structure", () => {
     });
 
     it("default route is final and uses a passthru, devnull, or drop_unmatched pipeline", () => {
-      const routes = loadRoutes().routes ?? [];
+      const routes = loadRouteConfig().routes ?? [];
       const defaultRoutes = routes
         .map((route, index) => ({ route, index }))
         .filter(({ route }) => route.id === "default");
@@ -129,7 +124,7 @@ describe("route structure", () => {
     });
 
     it("route filters are not statically falsy", () => {
-      const config = loadRoutes();
+      const config = loadRouteConfig();
       for (const route of config.routes ?? []) {
         expect(route.filter, `Route '${route.id}' has no filter`).toBeDefined();
         const normalised = String(route.filter ?? "")
@@ -143,7 +138,7 @@ describe("route structure", () => {
     });
 
     it("no pipeline named main (pack convention)", () => {
-      const config = loadRoutes();
+      const config = loadRouteConfig();
       for (const route of config.routes ?? []) {
         expect(
           route.pipeline,
@@ -155,7 +150,7 @@ describe("route structure", () => {
 });
 
 describe("route flow (dynamic)", () => {
-  const config = existsSync(ROUTE_YML) ? loadRoutes() : { routes: [] };
+  const config = existsSync(ROUTE_YML) ? loadRouteConfig() : { routes: [] };
   const allRoutes = config.routes ?? [];
   const routesForFlow = allRoutes
     .map((route, index) => ({ route, index }))
