@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.2](https://github.com/jpe-cribl/.github/compare/v0.9.1...v0.9.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **harness:** pack ADDITIONAL_FILES entries in the test build ([#100](https://github.com/jpe-cribl/.github/issues/100)) ([8562a00](https://github.com/jpe-cribl/.github/commit/8562a00c08477ae0fe5a430419238fe92ca1704f))
+
 ## [0.9.1](https://github.com/jpe-cribl/.github/compare/v0.9.0...v0.9.1) (2026-12-23)
 
 
