@@ -118,11 +118,12 @@ const REQUIRED_FIELDS: Record<PackType, readonly string[]> = {
   stream: ["host", "source", "_time"],
 };
 
-// Cribl pack contents — only these top-level entries (mix of directories
-// and files) ship inside the .crbl. Whitelisting keeps the tarball stable
-// as repo-level dev tooling (flake.nix, biome.jsonc, etc.) accumulates.
-// node-tar's create() recurses into the directory entries automatically and
-// emits proper directory headers (Cribl rejects tarballs missing them).
+// Base Cribl pack contents — only these top-level entries (mix of directories
+// and files) ship inside the .crbl, alongside whatever ADDITIONAL_FILES names.
+// Whitelisting keeps the tarball stable as repo-level dev tooling (flake.nix,
+// biome.jsonc, etc.) accumulates. node-tar's create() recurses into the
+// directory entries automatically and emits proper directory headers (Cribl
+// rejects tarballs missing them).
 //
 // Exported so `tarball-parity.test.ts` can assert it stays in sync with the
 // `INCLUDE=(...)` line in the shared script from `jpe-cribl/.github`.
@@ -606,9 +607,14 @@ export function getPackId(): string {
 
 async function collectTarballEntries(packRoot: string): Promise<string[]> {
   const dirents = await readdir(packRoot, { withFileTypes: true });
-  // Sort for determinism — readdir() ordering varies across filesystems.
-  return dirents
-    .filter((d) => PACK_ROOT_ENTRIES.has(d.name))
+  const base = dirents
     .map((d) => d.name)
-    .sort();
+    .filter((name) => PACK_ROOT_ENTRIES.has(name));
+  // Same rule as `scripts/build-crbl.sh`: names split at white space, missing
+  // ones skipped. A name may carry a folder and then ships as a nested entry.
+  const additional = (process.env.ADDITIONAL_FILES?.match(/\S+/g) ?? []).filter(
+    (name) => existsSync(path.join(packRoot, name)),
+  );
+  // Sort for determinism — readdir() ordering varies across filesystems.
+  return [...new Set([...base, ...additional])].sort();
 }

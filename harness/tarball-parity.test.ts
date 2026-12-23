@@ -108,6 +108,38 @@ describe("tarball builder parity", () => {
     );
   });
 
+  it("ADDITIONAL_FILES adds an existing entry and skips a missing one in both builds", async () => {
+    const dir = mkdtempSync(path.join(PACK_ROOT, "additional-"));
+    const existing = `${path.basename(dir)}/existing.txt`;
+    const missing = `${path.basename(dir)}/missing.txt`;
+    const additionalTarball = path.join(tmpDir, "additional.crbl");
+    writeFileSync(path.join(PACK_ROOT, existing), "additional pack file\n");
+    process.env.ADDITIONAL_FILES = `${existing} ${missing}`;
+    try {
+      execFileSync(BUILD_SCRIPT, {
+        cwd: PACK_ROOT,
+        env: { ...process.env, REPO_NAME, TAG_NAME },
+        stdio: "pipe",
+      });
+      writeFileSync(
+        additionalTarball,
+        await CriblClient.createPackTarball(PACK_ROOT),
+      );
+    } finally {
+      delete process.env.ADDITIONAL_FILES;
+      rmSync(dir, { recursive: true, force: true });
+    }
+
+    const testEntries = listTarballEntries(additionalTarball);
+    expect(testEntries).toContain(existing);
+    expect(testEntries).not.toContain(missing);
+    expect(testEntries).toEqual(
+      listTarballEntries(RELEASE_TARBALL).filter(
+        (entry) => entry !== HARNESS_OMISSION,
+      ),
+    );
+  });
+
   it("shell INCLUDE=(...) is a subset of PACK_ROOT_ENTRIES", () => {
     // The shell whitelist conditionally adds LICENSE inside an `if` block, so
     // we compare the static INCLUDE list against PACK_ROOT_ENTRIES rather than
