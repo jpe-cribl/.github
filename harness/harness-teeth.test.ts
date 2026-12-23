@@ -28,6 +28,7 @@ import {
   detectPackTypeFromName,
   matchRoute,
   type Route,
+  resolvePackVars,
 } from "./cribl-client.js";
 import { bootstrapAccount } from "./global-setup.js";
 import { parseRouteFilter, parseSimpleFilter } from "./parse-filter.js";
@@ -180,6 +181,18 @@ describe("CriblClient.assertRequiredFields (teeth)", () => {
     ];
     expect(() => CriblClient.assertRequiredFields(events, "edge")).toThrow(
       /2\/3 event\(s\)/,
+    );
+  });
+});
+
+describe("resolvePackVars (teeth)", () => {
+  it("fills in a known variable and keeps an unknown one", () => {
+    const vars = { dt: { value: "'mac'" } };
+    expect(resolvePackVars("datatype==C.vars.dt", vars)).toBe(
+      "datatype=='mac'",
+    );
+    expect(resolvePackVars("datatype==C.vars.other", vars)).toBe(
+      "datatype==C.vars.other",
     );
   });
 });

@@ -10,8 +10,8 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { readdir, readFile } from "node:fs/promises";
+import { existsSync, readFileSync } from "node:fs";
+import { readdir } from "node:fs/promises";
 import * as path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { create as tarCreate } from "tar";
@@ -78,6 +78,37 @@ export function matchRoute(routes: Route[], events: CriblEvent[]): Route {
   throw new Error(
     `No matching route for given events. Filters skipped (unparseable by local matcher): ${JSON.stringify(skippedFilters)}`,
   );
+}
+
+/** Replace each `C.vars.<name>` with that variable's value from default/vars.yml. */
+export function resolvePackVars(
+  text: string,
+  vars: Record<string, { value?: unknown }>,
+): string {
+  return text.replace(/\bC\.vars\.(\w+)/g, (reference, name: string) =>
+    String(vars[name]?.value ?? reference),
+  );
+}
+
+/** Read route.yml with the pack's own variables filled in to each filter. */
+export function loadRouteConfig(): { routes?: Route[] } {
+  const dir = path.join(PACK_ROOT, "default");
+  const varsFile = path.join(dir, "vars.yml");
+  const vars = existsSync(varsFile)
+    ? ((yamlParse(readFileSync(varsFile, "utf-8")) ?? {}) as Record<
+        string,
+        { value?: unknown }
+      >)
+    : {};
+  const config = yamlParse(
+    readFileSync(path.join(dir, "pipelines", "route.yml"), "utf-8"),
+  ) as { routes?: Route[] };
+  for (const route of config.routes ?? []) {
+    if (typeof route.filter === "string") {
+      route.filter = resolvePackVars(route.filter, vars);
+    }
+  }
+  return config;
 }
 
 export type PackType = "edge" | "stream";
@@ -427,10 +458,7 @@ export class CriblClient {
     events: CriblEvent[],
     options: { pack?: string | undefined } = {},
   ): Promise<RouteFlowResult> {
-    const routeYml = path.join(PACK_ROOT, "default", "pipelines", "route.yml");
-    const config = yamlParse(await readFile(routeYml, "utf-8")) as {
-      routes?: Route[];
-    };
+    const config = loadRouteConfig();
 
     const route = matchRoute(config.routes ?? [], events);
     const output = await this.runPipeline(route.pipeline, sampleId, options);
