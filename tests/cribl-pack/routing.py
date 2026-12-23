@@ -4,7 +4,7 @@ import re
 
 INPUT_ID_RE = re.compile(r"__inputId\s*={2,3}\s*['\"](?:\w+):[\w-]+\.([\w-]+)['\"]")
 # A datatype is a quoted name or a pack variable, such as C.vars.my_datatype.
-DATATYPE_RE = re.compile(r"(?<![\w.$])datatype\s*={2,3}\s*['\"]?([\w.:-]+)")
+DATATYPE_RE = re.compile(r"(?<![\w.$])datatype\s*={2,3}\s*(?:['\"]|(?=C\.vars\.))([\w.:-]+)")
 
 
 def input_datatype(inp):

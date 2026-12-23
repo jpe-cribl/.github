@@ -90,7 +90,7 @@ export function resolvePackVars(
   );
 }
 
-/** Read route.yml with the pack's own variables filled in. */
+/** Read route.yml with the pack's own variables filled in to each filter. */
 export function loadRouteConfig(): { routes?: Route[] } {
   const dir = path.join(PACK_ROOT, "default");
   const varsFile = path.join(dir, "vars.yml");
@@ -100,11 +100,15 @@ export function loadRouteConfig(): { routes?: Route[] } {
         { value?: unknown }
       >)
     : {};
-  const routes = readFileSync(
-    path.join(dir, "pipelines", "route.yml"),
-    "utf-8",
-  );
-  return yamlParse(resolvePackVars(routes, vars)) as { routes?: Route[] };
+  const config = yamlParse(
+    readFileSync(path.join(dir, "pipelines", "route.yml"), "utf-8"),
+  ) as { routes?: Route[] };
+  for (const route of config.routes ?? []) {
+    if (typeof route.filter === "string") {
+      route.filter = resolvePackVars(route.filter, vars);
+    }
+  }
+  return config;
 }
 
 export type PackType = "edge" | "stream";
