@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.8.0](https://github.com/jpe-cribl/.github/compare/v0.7.1...v0.8.0) (2026-12-23)
+
+
+### Features
+
+* **agent:** qwen-code-local run j-27385e2f9e039fce ([68bd1ff](https://github.com/jpe-cribl/.github/commit/68bd1ff01c16f13cdde9fe552beba1c8d1f32674))
+
+
+### Bug Fixes
+
+* **harness:** fall back to PACK_TYPE when the pack name carries no type token ([#98](https://github.com/jpe-cribl/.github/issues/98)) ([68bd1ff](https://github.com/jpe-cribl/.github/commit/68bd1ff01c16f13cdde9fe552beba1c8d1f32674))
+
 ## [0.7.1](https://github.com/jpe-cribl/.github/compare/v0.7.0...v0.7.1) (2026-12-22)
 
 
