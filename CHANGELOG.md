@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.1](https://github.com/jpe-cribl/.github/compare/v0.9.0...v0.9.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **scripts:** accept a two-word org prefix in the pack name check ([#104](https://github.com/jpe-cribl/.github/issues/104)) ([41b3e66](https://github.com/jpe-cribl/.github/commit/41b3e66a030296afb3cff7554baf80383e6f7ea6))
+
 ## [0.9.0](https://github.com/jpe-cribl/.github/compare/v0.8.0...v0.9.0) (2026-12-23)
 
 
