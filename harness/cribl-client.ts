@@ -607,24 +607,14 @@ export function getPackId(): string {
 
 async function collectTarballEntries(packRoot: string): Promise<string[]> {
   const dirents = await readdir(packRoot, { withFileTypes: true });
-  const entries = new Set(
-    dirents
-      .filter((d) => PACK_ROOT_ENTRIES.has(d.name))
-      .map((d) => d.name)
-      .concat(additionalFiles(packRoot)),
+  const base = dirents
+    .map((d) => d.name)
+    .filter((name) => PACK_ROOT_ENTRIES.has(name));
+  // Same rule as `scripts/build-crbl.sh`: names split at white space, missing
+  // ones skipped. A name may carry a folder and then ships as a nested entry.
+  const additional = (process.env.ADDITIONAL_FILES?.match(/\S+/g) ?? []).filter(
+    (name) => existsSync(path.join(packRoot, name)),
   );
   // Sort for determinism — readdir() ordering varies across filesystems.
-  return [...entries].sort();
-}
-
-/**
- * Additional top-level entries named by ADDITIONAL_FILES, split at white
- * space and limited to the names that exist under packRoot — the same
- * whitelist `scripts/build-crbl.sh` applies. A name may carry a folder
- * (`default/pack.yml`); it then ships as one nested entry.
- */
-function additionalFiles(packRoot: string): string[] {
-  return (process.env.ADDITIONAL_FILES ?? "")
-    .split(/\s+/)
-    .filter((name) => name.length > 0 && existsSync(path.join(packRoot, name)));
+  return [...new Set([...base, ...additional])].sort();
 }
