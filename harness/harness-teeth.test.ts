@@ -276,7 +276,7 @@ describe("detectPackTypeFromName (teeth)", () => {
   });
 
   it("detects Stream when the name contains a later edge segment", () => {
-    expect(detectPackTypeFromName("visicore-stream-edge-io")).toBe("stream");
+    expect(detectPackTypeFromName("acme-stream-edge-io")).toBe("stream");
   });
 
   it("accepts a two-segment org prefix", () => {

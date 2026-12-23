@@ -44,8 +44,8 @@ for v in name version minLogStreamVersion; do
 done
 
 # 2a) Pack name follows the <org>-<type>-<name> convention (warning only).
-if [[ ! "${name}" =~ ^[a-z0-9]+-${PACK_TYPE}-[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
-  echo "::warning file=package.json::Pack name '${name}' does not follow '<org>-<type>-<name>' convention (<org> is one lowercase word, e.g. 'cc' or 'visicore')"
+if [[ ! "${name}" =~ ^[a-z0-9]+(-[a-z0-9]+)?-${PACK_TYPE}-[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
+  echo "::warning file=package.json::Pack name '${name}' does not follow '<org>-<type>-<name>' convention (<org> is one or two lowercase words, e.g. 'cc' or 'acme-labs')"
 fi
 
 echo "package.json: name=${name} version=${version} minLogStreamVersion=${minLogStreamVersion}"
