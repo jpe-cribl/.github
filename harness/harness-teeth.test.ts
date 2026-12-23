@@ -281,4 +281,34 @@ describe("detectPackTypeFromName (teeth)", () => {
       /Cannot detect pack_type/,
     );
   });
+
+  it("lets the name decide over a conflicting PACK_TYPE", () => {
+    expect(detectPackTypeFromName("acme-edge-foo-io", "stream")).toBe("edge");
+    expect(detectPackTypeFromName("cc-stream-foo-io", "edge")).toBe("stream");
+  });
+
+  it("falls back to PACK_TYPE when the name carries no type token", () => {
+    expect(detectPackTypeFromName("foo-io", "edge")).toBe("edge");
+    expect(detectPackTypeFromName("foo-io", "stream")).toBe("stream");
+  });
+
+  it("rejects an invalid PACK_TYPE instead of guessing", () => {
+    for (const invalid of ["Edge", "edge-stream", "edge stream", " "]) {
+      expect(() => detectPackTypeFromName("foo-io", invalid)).toThrow(
+        new RegExp(`Invalid PACK_TYPE '${invalid}'`),
+      );
+    }
+  });
+
+  it("names the pack ID and PACK_TYPE when neither decides", () => {
+    expect(() => detectPackTypeFromName("foo-io")).toThrow(
+      /package\.json name 'foo-io' and PACK_TYPE/,
+    );
+    expect(() => detectPackTypeFromName("foo-io")).toThrow(
+      /Expected the name to be '<org>-edge-<name>'/,
+    );
+    expect(() => detectPackTypeFromName("foo-io")).toThrow(
+      /set PACK_TYPE to 'edge' or 'stream'/,
+    );
+  });
 });

@@ -516,7 +516,8 @@ export class CriblClient {
 }
 
 /**
- * Infer pack type from the pack root's package.json name field.
+ * Infer pack type from the pack root's package.json name field, falling back
+ * to the PACK_TYPE env var when the name carries no type token.
  */
 export function detectPackType(): PackType {
   const pkg = JSON.parse(
@@ -525,22 +526,36 @@ export function detectPackType(): PackType {
     name?: string;
   };
   const name = pkg.name ?? "";
-  return detectPackTypeFromName(name);
+  return detectPackTypeFromName(name, process.env.PACK_TYPE);
 }
 
 /**
  * Infer pack type from a lowercase, hyphenated pack ID with an org prefix of
  * one or two segments: `<org>-edge-<name>` or `<org>-stream-<name>` (e.g. `cc`
  * or `acme-labs`). The first `edge` or `stream` after the prefix decides.
+ *
+ * A name without a type token falls back to `packTypeEnv` (PACK_TYPE). An
+ * unrecognised value is an error, not a guess.
  */
-export function detectPackTypeFromName(name: string): PackType {
+export function detectPackTypeFromName(
+  name: string,
+  packTypeEnv?: string,
+): PackType {
   const match = name.match(
     /^[a-z0-9]+(?:-[a-z0-9]+)??-(edge|stream)-[a-z0-9]+(?:-[a-z0-9]+)*$/,
   );
   if (match?.[1] === "edge") return "edge";
   if (match?.[1] === "stream") return "stream";
+
+  if (packTypeEnv !== undefined && packTypeEnv.length > 0) {
+    if (packTypeEnv === "edge" || packTypeEnv === "stream") return packTypeEnv;
+    throw new Error(
+      `Invalid PACK_TYPE '${packTypeEnv}'; expected 'edge' or 'stream'.`,
+    );
+  }
+
   throw new Error(
-    `Cannot detect pack_type from package.json name '${name}'; expected '<org>-edge-<name>' or '<org>-stream-<name>', where <org> is one or two segments (e.g. 'cc' or 'acme-labs').`,
+    `Cannot detect pack_type from package.json name '${name}' and PACK_TYPE. Expected the name to be '<org>-edge-<name>' or '<org>-stream-<name>', where <org> is one or two segments (e.g. 'cc' or 'acme-labs'), or set PACK_TYPE to 'edge' or 'stream'.`,
   );
 }
 
