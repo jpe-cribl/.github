@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/jpe-cribl/.github/compare/v0.8.0...v0.9.0) (2026-12-23)
+
+
+### Features
+
+* resolve pack variables in route filters ([#101](https://github.com/jpe-cribl/.github/issues/101)) ([45033c3](https://github.com/jpe-cribl/.github/commit/45033c3c76cdb253c103eb5ba06364552e72e968))
+
 ## [0.8.0](https://github.com/jpe-cribl/.github/compare/v0.7.1...v0.8.0) (2026-12-23)
 
 
