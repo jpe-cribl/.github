@@ -196,7 +196,7 @@ importers:
         version: 7.0.87
       tar:
         specifier: ^8.0.4
-        version: 8.1.10
+        version: 8.1.12
       typescript:
         specifier: ^7.0.0
         version: 7.1.2
@@ -705,8 +705,8 @@ packages:
   std-env@4.3.0:
     resolution: {integrity: sha512-OtU/EgQ1kIm5KwqQpBC6ZEMXrZRui11w8zgfTWp8cdO9B8OaPsbA8bTHO2P+HNo1VlUTGMVBwPhydu6poeXiag==}
 
-  tar@8.1.10:
-    resolution: {integrity: sha512-2IlAw0dLp0+kNuJYBrd8mqvIWu7TBJUY3+C0iJW2FvjIKGlzxwVVGN37xrdjvMzCmwxBgDSSYUjJa5LvAvw5Cg==}
+  tar@8.1.12:
+    resolution: {integrity: sha512-4XjYPYgLAbjmPxcXv/3CNUO3aNJ17yVhYGbGLlI7ZUnT9BU8Jy24Vs1+6IhLzx3DGPdTom1SNkuvvXblX4CH2w==}
     engines: {node: '>=22'}
 
   tinybench@6.2.5:
@@ -946,7 +946,7 @@ snapshots:
 
   '@types/tar@7.0.87':
     dependencies:
-      tar: 8.1.10
+      tar: 8.1.12
 
   '@typescript/typescript-aix-ppc64@7.1.2':
     optional: true
@@ -1139,7 +1139,7 @@ snapshots:
 
   std-env@4.3.0: {}
 
-  tar@8.1.10: {}
+  tar@8.1.12: {}
 
   tinybench@6.2.5: {}
 
