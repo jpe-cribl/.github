@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.4](https://github.com/jpe-cribl/.github/compare/v0.9.3...v0.9.4) (2027-01-01)
+
+
+### Bug Fixes
+
+* **harness:** install the pack test harness with its lock file ([#114](https://github.com/jpe-cribl/.github/issues/114)) ([74aebb8](https://github.com/jpe-cribl/.github/commit/74aebb89f668fe01afd2f35fd23305704ec8cb09))
+
 ## [0.9.3](https://github.com/jpe-cribl/.github/compare/v0.9.2...v0.9.3) (2026-12-26)
 
 
