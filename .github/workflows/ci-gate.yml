@@ -22,4 +22,4 @@ jobs:
       major_tag_follows_main: true
       profile: docs
       # Every pack test installs the harness with a frozen lock file.
-      test_command: corepack pnpm --dir harness install --frozen-lockfile
+      test_command: cd harness && corepack pnpm install --frozen-lockfile
